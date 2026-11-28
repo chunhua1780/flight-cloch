@@ -5,7 +5,7 @@
 let LBK = []; try { LBK = JSON.parse(ls('lb') || '[]'); } catch (e) {}
 let LBQ = {}; try { LBQ = JSON.parse(ls('lbq') || '{}'); } catch (e) {}   // changes not yet uploaded
 const lbSave = () => { ls('lb', JSON.stringify(LBK)); ls('lbq', JSON.stringify(LBQ)); };
-let lbMsg = '';
+let lbMsg = '', LBV = ls('lbv') || 'sum';   // 记录本默认看「最近 + 统计」
 // 家里时钟用 ADS-B 判断的起降时间（和 iPad 一样）。等级：手改 > ADS-B > 估算 > 计划；手改的不动
 const LBRK = { man: 3, adsb: 2, est: 1.5, fa: 1, plan: 0 };
 async function lbAdsb(e) {
@@ -98,9 +98,12 @@ async function openLog() {
       + '<span class="btn sg' + (S.fmt === 'caac' ? ' on' : '') + '" data-fmt="caac">中国民航</span><span class="btn sg' + (S.fmt !== 'caac' ? ' on' : '') + '" data-fmt="jepp">Jeppesen</span><span class="btn" id="lb-a">📡 ADS-B</span><span class="btn" id="lb-x">✕</span></div>'
       + '<div class="ok">' + esc(lbMsg) + (Object.keys(LBQ).length ? ' · ' + Object.keys(LBQ).length + XS(' 条改动等有网同步', ' change(s) waiting') : '') + '</div>'
       + (L && !L.noOfp && !have ? '<span class="btn" id="lb-add">＋ ' + XS('记下这班 ', 'Log this flight ') + esc(L.no) + ' ' + esc(L.ai) + '→' + esc(L.bi) + '</span>' : '')
-      + lbTable(S) + '<div class="ok" style="font-size:12px">' + XS('表格可以左右滑动（手机横过来看更舒服）。点时刻可以改（UTC，4 位）。P = 计划、E = 估算、A = ADS-B、✎ = 手改；等级高的为准（手改 > ADS-B > 估算 > 计划），同一等级用最后改的。导出、承前数据、个人信息在 iPad 记录本里设置，这里自动同步。', 'Tap a time to edit (UTC). P = planned. Export and settings are on the iPad.') + '</div>';
+      + '<div style="display:flex;gap:6px;margin:6px 0"><span class="btn sg' + (LBV !== 'tab' ? ' on' : '') + '" data-lbv="sum">📊 ' + XS('最近 + 统计', 'Recent + stats') + '</span><span class="btn sg' + (LBV === 'tab' ? ' on' : '') + '" data-lbv="tab">📒 ' + XS('完整记录本', 'Full logbook') + '</span></div>'
+      + (LBV !== 'tab' ? LBSTATS.html(LBK, { lang: LANG === 'en' ? 'en' : 'zh', bfBlk: (S.bf || {}).block || 0, bfLdg: ((S.bf || {}).ldD || 0) + ((S.bf || {}).ldNn || 0) }) :
+      lbTable(S)) + '<div class="ok" style="font-size:12px">' + XS('表格可以左右滑动（手机横过来看更舒服）。点时刻可以改（UTC，4 位）。P = 计划、E = 估算、A = ADS-B、✎ = 手改；等级高的为准（手改 > ADS-B > 估算 > 计划），同一等级用最后改的。导出、承前数据、个人信息在 iPad 记录本里设置，这里自动同步。', 'Tap a time to edit (UTC). P = planned. Export and settings are on the iPad.') + '</div>';
     $('lb-x').onclick = () => { sh.style.display = 'none'; draw(); };
     $('lb-a').onclick = async () => { lbMsg = '⏳ ' + XS('取 ADS-B 起降时间…', 'Loading ADS-B times…'); paint(); let n = 0; for (const e of LBK.filter(x => x.std > Date.now() - 7 * 864e5)) { if (await lbAdsb(e)) n++; } lbMsg = n ? '✅ ' + XS('更新了 ' + n + ' 条（手改的不动）', n + ' updated (edited times kept)') : XS('没有新的 ADS-B 时间', 'No new ADS-B times'); paint(); lbSync().then(paint); };
+    sh.querySelectorAll('[data-lbv]').forEach(b => b.onclick = () => { LBV = b.dataset.lbv; ls('lbv', LBV); paint(); });
     sh.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { ls('lbfmt', b.dataset.fmt); paint(); });
     if ($('lb-add')) $('lb-add').onclick = () => { lbFromLeg(CUR); lbMsg = '✅ ' + XS('已记下（有网时同步到所有设备）', 'Logged (syncs when online)'); paint(); lbSync().then(paint); };
     sh.querySelectorAll('td.lbt').forEach(el => el.onclick = async () => { const k = el.dataset.k, f = el.dataset.f, e = LBK.find(x => x.k === k); if (!e) return;

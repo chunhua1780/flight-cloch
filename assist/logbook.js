@@ -221,7 +221,7 @@
   const curKey = () => (typeof S !== 'undefined' && S.ofp) ? keyOf(S.ofp) : null;
   function render() {
     const cur = curKey() ? (LB.find(x => x.k === curKey()) || fromOfp()) : null, e = editK ? LB.find(x => x.k === editK) : cur;
-    $('lb-pg').innerHTML = '<div class="noprint">' + settings() + '<h3 style="margin:14px 0 6px">' + (editK && editK !== curKey() ? '✏️ ' + T('修改记录', 'Edit record') : '✈️ ' + T('这一班', 'This flight')) + '</h3>' + editor(e) + '</div><div class="lpaper">' + table() + '</div>';
+    $('lb-pg').innerHTML = '<div class="noprint">' + settings() + '<h3 style="margin:14px 0 6px">' + (editK && editK !== curKey() ? '✏️ ' + T('修改记录', 'Edit record') : '✈️ ' + T('这一班', 'This flight')) + '</h3>' + editor(e) + '<details open style="margin:14px 0"><summary style="font-size:18px;font-weight:800;cursor:pointer">📊 ' + T('最近 30 天 + 每月统计', 'Last 30 days + monthly stats') + '</summary>' + (window.LBSTATS ? LBSTATS.html(LB, { lang: T('a', 'b') === 'b' ? 'en' : 'zh', bfBlk: SET.bf.block || 0, bfLdg: (SET.bf.ldD || 0) + (SET.bf.ldNn || 0) }) : '') + '</details></div><div class="lpaper">' + table() + '</div>';
     $('lb-fmt').querySelectorAll('span').forEach(x => x.classList.toggle('on', x.dataset.v === SET.fmt));
     // 输入框：改完马上保存
     $('lb-pg').querySelectorAll('[data-f]').forEach(inp => inp.onchange = () => {
