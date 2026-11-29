@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-11-29c';
+const BACKEND_VER = '2026-11-29d';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -188,6 +188,7 @@ function doGet(e) {
   if (p.action === 'ver') { let u = null; try { u = JSON.parse(PropertiesService.getScriptProperties().getProperty('upd_last') || 'null'); } catch (x) {} let ao = null; try { ao = JSON.parse(PropertiesService.getScriptProperties().getProperty('aofp_last') || 'null'); } catch (x) {} return out_({ ok: true, v: BACKEND_VER, loader: globalThis.__LOADER || 0, lastCheck: globalThis.__LOADER ? null : u, mailOfp: ao }); }
   try {
     if (p.action === 'clock') return out_(clockApp_(p));   // 时钟代码不放公开网站：验证员工号 + 激活码 + 设备后从私有仓库发出
+    if (p.action === 'sigmet') return out_(sigmet_());   // 全球 SIGMET（雷暴、颠簸、积冰、火山灰）：地图上的航路重要天气
     if (p.action === 'photo') return out_(photo_(p));
     if (p.action === 'ofpcheck') return out_(ofpCheck_());
     if (p.action === 'maildiag') return (OFP_POST_KEY && p.k === OFP_POST_KEY) ? out_(mailDiag_(p)) : out_({ ok: false, error: '要带口令：?action=maildiag&k=口令' });
@@ -1697,4 +1698,16 @@ function apWeb_(icao) {
   o = { zh: String(o.zh || '').slice(0, 900), en: String(o.en || '').slice(0, 900), t: Date.now() };
   try { ghPut_(path, Utilities.base64Encode(JSON.stringify(o), Utilities.Charset.UTF_8), 'apweb ' + icao); } catch (e) {}
   return o;
+}
+
+// ======== 航路重要天气：aviationweather.gov 国际 SIGMET，10 分钟缓存（浏览器直接读会被拦） ========
+function sigmet_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('sigmet'); if (hit) return JSON.parse(hit);
+  let L = []; try { L = JSON.parse(UrlFetchApp.fetch('https://aviationweather.gov/api/data/isigmet?format=json', { muteHttpExceptions: true, headers: { 'User-Agent': 'flight-clock' } }).getContentText()); } catch (e) { return { ok: false, error: String(e).slice(0, 120) }; }
+  const now = Date.now() / 1000, out = (L || []).filter(function (x) { return x && x.coords && x.coords.length >= 3 && (x.validTimeTo || 0) > now; }).map(function (x) {
+    return { h: x.hazard || '', q: x.qualifier || '', b: x.base || 0, t: x.top || 0, f: (x.validTimeFrom || 0) * 1000, to: (x.validTimeTo || 0) * 1000, fir: x.firId || '', mv: (x.dir || '') + (x.spd ? ' ' + x.spd + 'kt' : ''),
+      c: x.coords.map(function (p) { return [Math.round(p.lat * 100) / 100, Math.round(p.lon * 100) / 100]; }), raw: String(x.rawSigmet || '').slice(0, 400) };
+  });
+  const res = { ok: true, t: Date.now(), s: out }; try { cache.put('sigmet', JSON.stringify(res), 600); } catch (e) {}
+  return res;
 }
