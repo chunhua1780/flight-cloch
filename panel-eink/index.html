@@ -291,7 +291,7 @@ html.eink .rf .ch.r,html.eink .rf .ch.b{background:#000;border-color:#000}html.e
 <div id="app">
   <div id="top"><div id="sbar"></div><div id="sel"><span class="fl" id="fl"></span></div><div id="tbar"><div id="ovw"></div><span id="cbt"></span><span id="tlc"></span></div><div id="tinfo"><div class="rt" id="rt"></div><div class="row" id="row"></div><div class="ph" id="ph"></div><div id="hov"></div></div></div>
   <div id="wps"></div><div id="legs"></div>
-  <div id="main"><div id="mapw"><canvas id="map"></canvas><span id="firl"></span><span id="gpsb"></span><span id="tocd"></span><div id="mcards"><div id="depc"></div><div id="arrc"></div><div id="apn"></div><div id="gpsc"></div></div><span class="zb" id="zin" style="top:8px">+</span><span class="zb" id="zout" style="top:50px">−</span><span class="zb" id="zfoc" style="top:92px;display:none">◎</span><span class="zb" id="zcb" style="top:134px;font-size:19px" title="Crew brief">📋</span><span class="zb" id="zly" style="top:176px;font-size:17px" title="Layers">ALT</span><span class="zb" id="zbd" style="top:218px;font-size:18px;display:none" title="Before departure">🛫</span><span class="zb" id="zrot" style="top:260px;font-size:15px" title="Map orientation">N↑</span><div id="lyp"></div>
+  <div id="main"><div id="mapw"><canvas id="map"></canvas><span id="firl"></span><span id="gpsb"></span><span id="tocd"></span><div id="mcards"><div id="depc"></div><div id="arrc"></div><div id="apn"></div><div id="gpsc"></div></div><span class="zb" id="zin" style="top:8px">+</span><span class="zb" id="zout" style="top:50px">−</span><span class="zb" id="zfoc" style="top:92px;display:none">◎</span><span class="zb" id="zcb" style="top:134px;font-size:19px" title="Crew brief">📋</span><span class="zb" id="zly" style="top:176px;font-size:17px" title="Layers">ALT</span><span class="zb" id="zbd" style="top:218px;font-size:18px;display:none" title="Before departure">🛫</span><span class="zb" id="zchk" style="top:302px;font-size:17px" title="Checklist">🧳</span><span class="zb" id="zrot" style="top:260px;font-size:15px" title="Map orientation">N↑</span><div id="lyp"></div>
     <div id="board"></div><div id="newb" style="position:absolute;left:8px;right:8px;top:8px;display:none;background:#0a8a3a;color:#fff;border-radius:12px;padding:8px 10px;font-weight:800;font-size:14px;z-index:4"></div><span id="demob"></span><div id="wpop"></div><span class="fab" id="b-menu">☰</span><div id="st"></div></div><div id="side"><div id="fhdr"></div><div id="wpl"></div><div id="sinfo"></div><div id="altl"></div></div></div>
   <div id="alc"><div class="ah"><b id="alt"></b><span class="ax" id="alc-x">✕</span></div><div id="alx"></div></div><span id="warn"></span>
   <div id="rk" style="display:none"></div><div id="chk"></div>
@@ -896,7 +896,7 @@ var VER = function VER() {
   } catch (e) {}
   return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : '');
 };
-var PAGEV = '202611291319';
+var PAGEV = '202611291422';
 function update(_x4) {
   return _update.apply(this, arguments);
 }
@@ -4601,12 +4601,15 @@ function depShow(L, ph, off, now) {
 }
 var PICKUP_MIN = 135,
   CHK = [['📱', '手机', 'Phone'], ['👛', '钱包', 'Wallet'], ['🛂', '护照', 'Passport'], ['🪪', '执照', 'Licence'], ['🩺', '体检合格证', 'Medical'], ['📲', 'iPad', 'iPad'], ['🧢', '帽子', 'Hat'], ['👔', '制服', 'Uniform'], ['👟', '过夜的鞋', 'Overnight shoes'], ['👕', '过夜的衣服', 'Overnight clothes'], ['🥪', '吃的', 'Food']];
+var CHK_OPEN = 0;
 var chkGet = function chkGet(L) {
+  var st = {};
   try {
-    return JSON.parse(_ls('chk.' + L.k) || '{}');
-  } catch (e) {
-    return {};
-  }
+    st = JSON.parse(_ls('chk.' + L.k) || '{}');
+  } catch (e) {}
+  if (st.std && st.std !== L.std) st = {};
+  st.std = L.std;
+  return st;
 };
 function chkShow(L, ph, now, F) {
   var b = $('chk'),
@@ -4618,7 +4621,7 @@ function chkShow(L, ph, now, F) {
   var done = CHK.every(function (c, i) {
       return st[i];
     }),
-    on = ph === 0 && !turn && !st.x && !done && now >= pu - 20 * MIN && now < L.std - 60 * MIN;
+    on = CHK_OPEN || ph === 0 && !turn && !st.x && !done && now >= pu - 20 * MIN && now < L.std - 60 * MIN;
   if (!on) {
     if (b.style.display !== 'none') {
       b.style.display = 'none';
@@ -4627,7 +4630,7 @@ function chkShow(L, ph, now, F) {
     return;
   }
   var m = Math.ceil((pu - now) / MIN),
-    h = '<div class="ch"><span>🧳 ' + XS('出门检查单', 'Leaving checklist') + '</span><small>' + (m > 0 ? XS('接车还有 ' + m + ' 分', 'Pick-up in ' + m + ' min') : XS('接车时间到', 'Pick-up now')) + '</small><span class="btn" id="chk-x" style="flex:none">✕</span></div><div class="cols">' + CHK.map(function (c, i) {
+    h = '<div class="ch"><span>🧳 ' + XS('出门检查单', 'Leaving checklist') + '</span><small>' + (m > 0 ? XS('接车还有 ' + m + ' 分', 'Pick-up in ' + m + ' min') : XS('接车时间到', 'Pick-up now')) + '</small><span class="btn" id="chk-r" style="flex:none">↺ ' + XS('重新检查', 'Redo') + '</span><span class="btn" id="chk-x" style="flex:none">✕</span></div><div class="cols">' + CHK.map(function (c, i) {
       return '<div class="ci' + (st[i] ? ' on' : '') + '" data-i="' + i + '"><i>' + (st[i] ? '✓' : '') + '</i>' + c[0] + ' ' + esc(XS(c[1], c[2])) + '</div>';
     }).join('') + '</div>';
   if (b.dataset.h !== h) {
@@ -4641,7 +4644,15 @@ $('chk').onclick = function (e) {
   if (!L) return;
   var st = chkGet(L),
     it = e.target.closest('.ci');
-  if (e.target.id === 'chk-x') st.x = 1;else if (it) {
+  if (e.target.id === 'chk-x') {
+    st.x = 1;
+    CHK_OPEN = 0;
+  } else if (e.target.id === 'chk-r') {
+    CHK.forEach(function (c, i) {
+      st[i] = 0;
+    });
+    st.x = 0;
+  } else if (it) {
     var i = +it.dataset.i;
     st[i] = st[i] ? 0 : 1;
   } else return;
@@ -4972,6 +4983,11 @@ var MROTL = {
   L: '←N'
 };
 $('zrot').textContent = MROTL[MROT] || 'N↑';
+$('zchk').onclick = function () {
+  CHK_OPEN = CHK_OPEN ? 0 : 1;
+  $('chk').dataset.h = '';
+  draw();
+};
 $('zrot').onclick = function () {
   MROT = {
     N: 'H',
