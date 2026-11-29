@@ -313,6 +313,7 @@ html.eink .rf .ch.r,html.eink .rf .ch.b{background:#000;border-color:#000}html.e
 <script src="ofp.js"></script>
 <script src="wx.js"></script>
 <script src="intel.js"></script>
+<script src="sigwx.js"></script>
 <script src="lbstats.js"></script>
 <script src="lb.js"></script>
 <script src="pkg.js"></script>
@@ -419,7 +420,7 @@ const MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SE
 let busy = false, BAD = [];
 // 版本：网页版本（自动更新）+ App 版本
 const VER = () => { let w = '', a = ''; try { w = window.AndroidPanel && AndroidPanel.webVer ? AndroidPanel.webVer() : ''; a = window.AndroidPanel && AndroidPanel.version ? AndroidPanel.version() : ''; } catch (e) {} return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : ''); };
-const PAGEV = '202611291422';
+const PAGEV = '202611291445';
 async function update(quiet) {
   if (busy) return; if (!navigator.onLine) { MSG = '📵 ' + X('离线', 'Offline'); draw(); return; }
   if (!ls('key') && !GH().tok) { openSet(); return; }
@@ -678,6 +679,14 @@ function drawMap(L, el, ph, S, hot) {
     else if (A.c) { const q = xy(A.c[0], A.c[1]); g.arc(q[0], q[1], Math.max(4, A.r * s), 0, 7); } else if (A.pt) { const q = xy(A.pt[0], A.pt[1]); g.arc(q[0], q[1], 8, 0, 7); }
     g.closePath(); g.fill(); g.stroke(); g.setLineDash([]);
     const q = A.poly ? xy(A.poly[0][0], A.poly[0][1]) : xy((A.c || A.pt)[0], (A.c || A.pt)[1]); g.fillStyle = '#d00000'; g.font = 'bold 12px sans-serif'; g.fillText(id, q[0] + 4, q[1] - 4); });
+  // 航路重要天气（SIGMET）：航路 150 nm 以内、现在到落地有效的；雷暴红、颠簸橙、积冰蓝、火山灰紫（墨水屏黑色）
+  if (LAY.w && window.SIGWX) {
+    if (Date.now() - (drawMap.swt || 0) > 10 * MIN) { drawMap.swt = Date.now(); SIGWX.load(API).then(() => { try { draw(); } catch (e) {} }); }
+    SIGWX.near(N.map(w => [w[2], w[3]]), Date.now(), Date.now() + Math.max(60, (L.tr || 0) - Math.max(0, el)) * MIN).forEach(sg => { const col = EINK ? '#000' : SIGWX.info(sg.h)[2];
+      g.strokeStyle = col; g.fillStyle = EINK ? 'rgba(0,0,0,.08)' : col + '22'; g.lineWidth = 3; g.setLineDash([9, 5]); g.beginPath(); sg.c.forEach((p, i) => { const q = xy(p[0], p[1]); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.closePath(); g.fill(); g.stroke(); g.setLineDash([]);
+      const cx = sg.c.reduce((a, p) => [a[0] + p[0] / sg.c.length, a[1] + p[1] / sg.c.length], [0, 0]), q = xy(cx[0], cx[1]), lab = '⛈ ' + SIGWX.label(sg, LANG === 'en');
+      g.font = '900 14px sans-serif'; const tw = g.measureText(lab).width; g.fillStyle = '#fff'; g.fillRect(q[0] - tw / 2 - 4, q[1] - 10, tw + 8, 20); g.strokeStyle = col; g.lineWidth = 2; g.strokeRect(q[0] - tw / 2 - 4, q[1] - 10, tw + 8, 20); g.fillStyle = col; g.fillText(lab, q[0] - tw / 2, q[1] + 5); });
+  }
   // 航线：飞过的灰色细线，没飞的黑色粗线
   const cur = ph === 1 ? wpos(L, el) : null;
   g.lineJoin = 'round'; g.lineCap = 'round';
@@ -1165,7 +1174,7 @@ $('gpsc').onclick = e => { const k = e.target.dataset && e.target.dataset.k; if 
 // ---------- 航路机场（公司授权表 D / A1 / A2 / CA / EA）、1 小时 / 2 小时距离圈、合适的备降场 ----------
 // 授权表在 iPad 上导入，iPad 自动传一份到私有云端（ofpdata/ZZEKTABLE.sb.html），手机有网时下载，离线用
 let EKT = null; try { EKT = JSON.parse(ls('ek') || 'null'); } catch (e) {}
-let LAY = { r: 1, a: 1, l: 1 }; try { Object.assign(LAY, JSON.parse(ls('lay') || '{}')); } catch (e) {}
+let LAY = { r: 1, a: 1, l: 1, w: 0 }; try { Object.assign(LAY, JSON.parse(ls('lay') || '{}')); } catch (e) {}
 const R1NM = 410, R2NM = 820, CATO = { D: 0, A1: 1, A2: 2, CA: 3, EA: 4 }, CATCOL = { D: '#14a04f', A1: '#8ff0a8', A2: '#f7dc2a', CA: '#ff8c1a', EA: '#ff3b30' };
 const CATZ = { D: '可作目的地', A1: '备降场', A2: '备降（加油就走）', CA: 'CA 类', EA: '紧急情况才用' }, CATE2 = { D: 'Destination', A1: 'Alternate', A2: 'Alternate (fuel & go)', CA: 'CA', EA: 'Emergency only' };
 function tyIdx(L) { const t = String((L && L.ty) || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (/77F|777F/.test(t)) return 6; if (/SF/.test(t)) return 5; if (/77W|300ER|7773/.test(t)) return 4; if (/77L|200LR|7772/.test(t)) return 3; if (/A38|388/.test(t)) return 2; if (/A35|359/.test(t)) return 1; if (/A319/.test(t)) return 0; return 4; }
@@ -1242,7 +1251,7 @@ function drawLayers(L, P, xy, s, W, H, t) {
     [[R1NM, '#d08a00', '1h · 410 nm'], [R2NM, '#5a6f99', '2h · 820 nm']].forEach(([nm, col, lab]) => { const r = nm * s; g.setLineDash([8, 7]); g.lineWidth = 2.2; g.strokeStyle = col; g.beginPath(); g.arc(c[0], c[1], r, 0, 7); g.stroke(); g.setLineDash([]);
       if (c[1] - r > 14) { g.font = '900 13px sans-serif'; const tw = g.measureText(lab).width; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(c[0] - tw / 2 - 3, c[1] - r - 9, tw + 6, 17); g.fillStyle = col; g.fillText(lab, c[0] - tw / 2, c[1] - r + 5); } }); }
 }
-function lypShow() { $('lyp').innerHTML = [['r', XS('◯ 1h / 2h 距离圈', '◯ 1h / 2h rings')], ['a', XS('🛬 航路机场', '🛬 Route airports')], ['l', XS('📋 合适备降列表', '📋 Suitable alternates')]].map(([k, t]) => '<span class="btn' + (LAY[k] ? ' on' : '') + '" data-ly="' + k + '">' + t + '</span>').join(''); }
+function lypShow() { $('lyp').innerHTML = [['r', XS('◯ 1h / 2h 距离圈', '◯ 1h / 2h rings')], ['a', XS('🛬 航路机场', '🛬 Route airports')], ['l', XS('📋 合适备降列表', '📋 Suitable alternates')], ['w', XS('⛈ 航路重要天气（SIGMET）', '⛈ Route weather (SIGMET)')]].map(([k, t]) => '<span class="btn' + (LAY[k] ? ' on' : '') + '" data-ly="' + k + '">' + t + '</span>').join(''); }
 ['touchstart', 'pointerdown', 'wheel'].forEach(ev => $('wps').addEventListener(ev, () => { wpsTouch = Date.now(); }, { passive: true }));
 // 竖屏：「1 小时内备降」放到地图右下角（有内容才出现）；横屏放回右边栏
 const altlPlace = () => { const port = !matchMedia('(orientation:landscape) and (min-width:700px)').matches, a = $('altl'); if (port && a.parentNode !== $('mapw')) $('mapw').appendChild(a); else if (!port && a.parentNode !== $('side')) $('side').appendChild(a); if (typeof altPlace === 'function') altPlace(); };

@@ -54,7 +54,7 @@ button{font-family:inherit}
 /* 航路点列（地图右边） */
 #wpcol{position:absolute;right:0;top:0;bottom:0;width:178px;z-index:550;background:var(--hud);border-left:1px solid var(--line);display:none;flex-direction:column;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #mapwrap.wpon #wpcol{display:flex}
-#mapwrap.wpon #b-rings,#mapwrap.wpon #recenter,#mapwrap.wpon #firpop,#mapwrap.wpon #srch{right:188px}
+#mapwrap.wpon #b-rings,#mapwrap.wpon #b-sig,#mapwrap.wpon #recenter,#mapwrap.wpon #firpop,#mapwrap.wpon #srch{right:188px}
 #mapwrap.wpon #b-srch{right:274px}
 #mapwrap.wpon #hud{right:188px}
 #mapwrap.wpon #scrub{right:240px}
@@ -214,6 +214,7 @@ div.en,.wl .en{display:block;margin-left:0}
 #updbar{position:absolute;left:50%;transform:translateX(-50%);bottom:84px;z-index:650;background:var(--green);color:#06210f;font-weight:800;border-radius:12px;padding:9px 16px;font-size:14px;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.4);white-space:nowrap}
 #syncst{font-size:13px;margin-top:6px}
 #b-rings{position:absolute;right:10px;top:10px;z-index:500}
+#b-sig{position:absolute;right:10px;top:52px;z-index:500}#b-sig.off{opacity:.55}.sigtt{font-weight:800;font-size:12px;padding:1px 5px}
 #b-rings.off{opacity:.55}
 #demo{position:absolute;left:50%;transform:translateX(-50%);top:54px;z-index:650;display:none;background:var(--hud);border:1px solid var(--green);border-radius:14px;padding:8px 12px;font-size:13px;box-shadow:0 6px 24px rgba(0,0,0,.4);width:min(480px,calc(100% - 20px));box-sizing:border-box}
 #demo .dr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -466,6 +467,7 @@ div.en,.wl .en{display:block;margin-left:0}
     <div id="legend"></div>
     <div id="scrub"><span id="scrub-a" class="num"></span><input type="range" id="scrub-r" min="0" max="100" step="1" value="0"><span id="scrub-b" class="num"></span></div>
     <button class="btn sm" id="b-rings">◯ 1h / 2h</button>
+    <button class="btn sm" id="b-sig">⛈ <span data-i="航路天气|Route WX"></span></button>
     <button class="btn sm" id="b-fit">⤢ <span data-i="全航路|Whole route"></span></button>
     <button class="btn sm" id="b-srch">🔍 <span data-i="航路点|Waypoint"></span></button>
     <div id="srch"></div>
@@ -558,6 +560,7 @@ div.en,.wl .en{display:block;margin-left:0}
 <script src="decode.js"></script>
 <script src="ompack.js"></script>
 <script src="lbstats.js"></script>
+<script src="sigwx.js"></script>
 <script src="logbook.js"></script>
 <script src="ofplib.js"></script>
 <script src="docread.js"></script>
@@ -680,6 +683,16 @@ function placeRings(pos) {
   L_r1t.setLatLng(destPt(pos, 0, R1)); L_r2t.setLatLng(destPt(pos, 0, R2));
 }
 $('b-rings').classList.toggle('off', !S.showRings);
+// 航路重要天气（SIGMET）：航路 150 nm 以内、从现在到落地有效的；开关记住
+const L_sig = L.layerGroup().addTo(map); S.showSig = lsGet('sig') === '1';
+function drawSig() { L_sig.clearLayers(); $('b-sig').classList.toggle('off', !S.showSig); if (!S.showSig || !S.ofp || !window.SIGWX) return;
+  const o = S.ofp, pts = (o.navlog || []).map(w => o.fixes[w.id]).filter(Boolean), t0 = Math.max(Date.now(), o.times.std || 0), t1 = (o.times.std || Date.now()) + ((o.times.trip || 600) + 60) * 60e3;
+  const list = SIGWX.near(pts, t0, Math.max(t1, t0 + 36e5));
+  list.forEach(sg => { const c = SIGWX.info(sg.h)[2]; L.polygon(sg.c, { color: c, weight: 2.5, dashArray: '7 4', fillColor: c, fillOpacity: .13 }).bindTooltip('⛈ ' + SIGWX.label(sg, LANG === 'en') + ' · ' + sg.fir, { permanent: true, direction: 'center', className: 'sigtt' }).bindPopup('<pre style="white-space:pre-wrap;font-size:11px;margin:0">' + esc(sg.raw || '') + '</pre>').addTo(L_sig); });
+  return list.length; }
+async function loadSig(force) { if (!window.SIGWX) return; await SIGWX.load(clockUrl(), force); drawSig(); }
+$('b-sig').onclick = async () => { S.showSig = !S.showSig; lsSet('sig', S.showSig ? '1' : '0'); drawSig(); if (S.showSig) { await loadSig(false); const n = drawSig(); toast('⛈ ' + (n ? th('航路附近 ' + n + ' 个重要天气区（SIGMET）', n + ' SIGMET area(s) near the route') : th('航路附近现在没有 SIGMET', 'No SIGMETs near the route now'))); } };
+setInterval(() => { if (S.showSig && navigator.onLine) loadSig(false); }, 10 * 60e3); setTimeout(() => { if (S.showSig) loadSig(false); }, 4000);
 $('b-rings').onclick = () => { S.showRings = !S.showRings; lsSet('rings', S.showRings ? '1' : '0'); $('b-rings').classList.toggle('off', !S.showRings); tick(); };
 // 地图上「看得见」的部分：右边的航路点列、上面的按钮、下面的数据卡片会盖住地图 —— 放航线、放飞机都只用剩下的那块
 function mapPad() { const m = $('map').getBoundingClientRect(), wc = $('wpcol'), hud = $('hud'), sc = $('scrub');
@@ -858,6 +871,7 @@ function posAt(m) {
 }
 
 function drawRoute() {
+  setTimeout(() => { try { drawSig(); } catch (e) {} }, 0);   // 航路天气跟着新航路重画
   [L_route, L_done, L_plane].concat(L_wps, L_aps).forEach(l => l && map.removeLayer(l));
   if (S.L_firc) { map.removeLayer(S.L_firc); S.L_firc = null; }
   L_wps.forEach(l => map.removeLayer(l));
@@ -1683,7 +1697,7 @@ function setFix(fx) {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v111';
+const APPV = 'v112';
 const DEF_CLOCK = 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';
 const clockUrl = () => lsGet('clock') || DEF_CLOCK;
 // 简报包 PDF：手机 Panel（或这里）生成后存在云端；这里下载打开（存一份在本机，离线也能打开）

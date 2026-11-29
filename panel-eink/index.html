@@ -314,6 +314,7 @@ html.eink .rf .ch.r,html.eink .rf .ch.b{background:#000;border-color:#000}html.e
 <script src="ofp.js"></script>
 <script src="wx.js"></script>
 <script src="intel.js"></script>
+<script src="sigwx.js"></script>
 <script src="lbstats.js"></script>
 <script src="lb.js"></script>
 <script src="pkg.js"></script>
@@ -896,7 +897,7 @@ var VER = function VER() {
   } catch (e) {}
   return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : '');
 };
-var PAGEV = '202611291422';
+var PAGEV = '202611291445';
 function update(_x4) {
   return _update.apply(this, arguments);
 }
@@ -2375,6 +2376,48 @@ function drawMap(L, el, ph, S, hot) {
     g.font = 'bold 12px sans-serif';
     g.fillText(id, q[0] + 4, q[1] - 4);
   });
+  if (LAY.w && window.SIGWX) {
+    if (Date.now() - (drawMap.swt || 0) > 10 * MIN) {
+      drawMap.swt = Date.now();
+      SIGWX.load(API).then(function () {
+        try {
+          draw();
+        } catch (e) {}
+      });
+    }
+    SIGWX.near(N.map(function (w) {
+      return [w[2], w[3]];
+    }), Date.now(), Date.now() + Math.max(60, (L.tr || 0) - Math.max(0, el)) * MIN).forEach(function (sg) {
+      var col = EINK ? '#000' : SIGWX.info(sg.h)[2];
+      g.strokeStyle = col;
+      g.fillStyle = EINK ? 'rgba(0,0,0,.08)' : col + '22';
+      g.lineWidth = 3;
+      g.setLineDash([9, 5]);
+      g.beginPath();
+      sg.c.forEach(function (p, i) {
+        var q = xy(p[0], p[1]);
+        i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]);
+      });
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.setLineDash([]);
+      var cx = sg.c.reduce(function (a, p) {
+          return [a[0] + p[0] / sg.c.length, a[1] + p[1] / sg.c.length];
+        }, [0, 0]),
+        q = xy(cx[0], cx[1]),
+        lab = '⛈ ' + SIGWX.label(sg, LANG === 'en');
+      g.font = '900 14px sans-serif';
+      var tw = g.measureText(lab).width;
+      g.fillStyle = '#fff';
+      g.fillRect(q[0] - tw / 2 - 4, q[1] - 10, tw + 8, 20);
+      g.strokeStyle = col;
+      g.lineWidth = 2;
+      g.strokeRect(q[0] - tw / 2 - 4, q[1] - 10, tw + 8, 20);
+      g.fillStyle = col;
+      g.fillText(lab, q[0] - tw / 2, q[1] + 5);
+    });
+  }
   var cur = ph === 1 ? wpos(L, el) : null;
   g.lineJoin = 'round';
   g.lineCap = 'round';
@@ -4086,7 +4129,8 @@ try {
 var LAY = {
   r: 1,
   a: 1,
-  l: 1
+  l: 1,
+  w: 0
 };
 try {
   Object.assign(LAY, JSON.parse(_ls('lay') || '{}'));
@@ -4463,7 +4507,7 @@ function drawLayers(L, P, xy, s, W, H, t) {
   }
 }
 function lypShow() {
-  $('lyp').innerHTML = [['r', XS('◯ 1h / 2h 距离圈', '◯ 1h / 2h rings')], ['a', XS('🛬 航路机场', '🛬 Route airports')], ['l', XS('📋 合适备降列表', '📋 Suitable alternates')]].map(function (_ref5) {
+  $('lyp').innerHTML = [['r', XS('◯ 1h / 2h 距离圈', '◯ 1h / 2h rings')], ['a', XS('🛬 航路机场', '🛬 Route airports')], ['l', XS('📋 合适备降列表', '📋 Suitable alternates')], ['w', XS('⛈ 航路重要天气（SIGMET）', '⛈ Route weather (SIGMET)')]].map(function (_ref5) {
     var k = _ref5[0],
       t = _ref5[1];
     return '<span class="btn' + (LAY[k] ? ' on' : '') + '" data-ly="' + k + '">' + t + '</span>';
