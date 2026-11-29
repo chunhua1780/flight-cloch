@@ -895,7 +895,7 @@ var VER = function VER() {
   } catch (e) {}
   return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : '');
 };
-var PAGEV = '202611281610';
+var PAGEV = '202611291259';
 function update(_x4) {
   return _update.apply(this, arguments);
 }
@@ -5175,6 +5175,7 @@ setTimeout(function () {
     return draw();
   });
 }, 4000);
-if (!window.AndroidPanel && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});</script>
+if (!window.AndroidPanel && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+window.ls = _ls;</script>
 </body>
 </html>

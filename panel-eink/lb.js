@@ -20,7 +20,13 @@ var lbSave = function lbSave() {
   ls('lbq', JSON.stringify(LBQ));
 };
 var lbMsg = '',
-  LBV = ls('lbv') || 'sum';
+  LBV = function () {
+    try {
+      return localStorage.getItem('pnl.lbv') || 'sum';
+    } catch (e) {
+      return 'sum';
+    }
+  }();
 var LBRK = {
   man: 3,
   adsb: 2,

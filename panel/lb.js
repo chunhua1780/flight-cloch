@@ -5,7 +5,7 @@
 let LBK = []; try { LBK = JSON.parse(ls('lb') || '[]'); } catch (e) {}
 let LBQ = {}; try { LBQ = JSON.parse(ls('lbq') || '{}'); } catch (e) {}   // changes not yet uploaded
 const lbSave = () => { ls('lb', JSON.stringify(LBK)); ls('lbq', JSON.stringify(LBQ)); };
-let lbMsg = '', LBV = ls('lbv') || 'sum';   // 记录本默认看「最近 + 统计」
+let lbMsg = '', LBV = (() => { try { return localStorage.getItem('pnl.lbv') || 'sum'; } catch (e) { return 'sum'; } })();   // 记录本默认看「最近 + 统计」
 // 家里时钟用 ADS-B 判断的起降时间（和 iPad 一样）。等级：手改 > ADS-B > 估算 > 计划；手改的不动
 const LBRK = { man: 3, adsb: 2, est: 1.5, fa: 1, plan: 0 };
 async function lbAdsb(e) {
