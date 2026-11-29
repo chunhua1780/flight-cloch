@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-11-29b';
+const BACKEND_VER = '2026-11-29c';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -464,7 +464,9 @@ function poll() {
     });
   });
   cleanup_();
-  try { relay_(false); } catch (e) {}   // 把邮箱里的 OFP 复制到 GitHub 私有仓库（中国能连）
+  // 起飞前 3 小时到起飞：每 2 分钟看一次邮箱（OFP 一到就复制到云端，云端马上解码、做简报）；其他时间 10 分钟一次
+  const soon = list.some(function (ev) { return legsOf_(ev).some(function (l) { return l.std - now < 3 * HOUR && l.std - now > -30 * MIN; }); });
+  try { relay_(false, soon ? 110 : 600); } catch (e) {}   // 把邮箱里的 OFP 复制到 GitHub 私有仓库（中国能连）
 }
 
 // ======== 实际动态（起飞/落地）存取 ========
@@ -726,6 +728,9 @@ function ofpRoutes_() {
     const k = r.digits + r.depIata + r.arrIata + r.date;
     if (!best[k] || best[k].received < r.received) best[k] = r;   // 同一个航班有多份时用最新的
   });
+  // 云端解码的 OFP（PDF）：航路坐标在 flight-box/ofpdata/routes.json（10 分钟读一次）
+  try { let cr = cache.get('cloud_routes'); if (!cr) { cr = ghRawText_('ofpdata/routes.json'); if (/^\[/.test(cr)) cache.put('cloud_routes', cr, 600); }
+    JSON.parse(cr).forEach(function (r) { const k = r.digits + r.depIata + r.arrIata + r.date; if (!best[k] || best[k].received < r.received || !(best[k].pts || []).length) best[k] = Object.assign({ fixes: [] }, r); }); } catch (e) {}
   return Object.keys(best).map(function (k) {
     const r = best[k];
     // fixes：航路点名称（网页查不到坐标时会自己去查）；pts：这里已经查到坐标的点
@@ -1043,9 +1048,9 @@ function gh_(method, path, body) {
     headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, payload: body ? JSON.stringify(body) : undefined });
   return { code: r.getResponseCode(), j: (function () { try { return JSON.parse(r.getContentText()); } catch (e) { return null; } })() };
 }
-function relay_(force) {
+function relay_(force, every) {
   const pr = PropertiesService.getScriptProperties(); if (!(pr.getProperty('GITHUB_TOKEN') || GITHUB_TOKEN_INLINE)) return { ok: false, error: 'no GITHUB_TOKEN' };
-  const cache = CacheService.getScriptCache(); if (!force && cache.get('relay_t')) return { ok: true, skipped: true }; cache.put('relay_t', '1', 600);
+  const cache = CacheService.getScriptCache(); if (!force && cache.get('relay_t')) return { ok: true, skipped: true }; cache.put('relay_t', '1', every || 600);
   const LIDO = /EK\.?\s?(\d{3,4})\.(\d{2}[A-Za-z]{3}\d{4})\.([A-Z]{3})\.([A-Z]{3})/, l4 = function (d) { return String(d || '').replace(/\D/g, '').slice(-4).replace(/^0+/, ''); };
   const m = ofpMail_({ days: 6 }), legs = m.legs || [];
   const cur = gh_('get', 'ofp/index.json'); if (cur && cur.code === 401) return { ok: false, error: 'GitHub token wrong' };
