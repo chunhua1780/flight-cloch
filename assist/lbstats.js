@@ -1,7 +1,7 @@
 /* 飞行记录本 · 统计（飞行助手和 Panel 共用）
  * 最近 30 天的航班 + 总计；每月：飞行时间、执勤时间、执勤天数、休息天数（柱状图）
  * 执勤：从迪拜（DXB/DWC）出发 = 计划撤轮挡前 1:25 报到；外站出发 = 前 1:20；到这一串航段最后一段挡轮挡结束
- * 执勤天：按迪拜日期；迪拜出发从接车时间（STD 前 2:15）算起；排班里的模拟机、备份（含 ULR 备份）、地面课也算执勤天
+ * 执勤天：按迪拜日期；不在迪拜的日子（驻外）都算；迪拜出发从接车时间（STD 前 2:15）算起；排班里的模拟机、备份（含 ULR 备份）、地面课也算执勤天
  * 模拟机（FFS SIM）：排班开始后 2 小时开始，记 3 小时（不算飞行时间）
  *       两段之间地面不到 6 小时算同一个执勤（当天往返）；天数按迪拜时间（UTC+4）算
  */
@@ -51,6 +51,9 @@
     const mon = ym => M[ym] || (M[ym] = { ym, blk: 0, duty: 0, days: new Set(), legs: 0, ldg: 0 });
     L.forEach(l => { const m = mon(ymOf(l.off)); m.blk += l.blk; m.legs++; m.ldg += l.ldg; });
     D.forEach(d => { mon(ymOf(d.start)).duty += (d.end - d.start) / MIN; for (let k = dayOf(d.dstart); k <= dayOf(d.end - MIN); k++) mon(ymOf(k * DAY)).days.add(k); });
+    // 驻外：从迪拜出发（接车）到回到迪拜挡轮挡，中间所有迪拜日期都算执勤天
+    { let ts = null; L.forEach(l => { if (HOME.test(l.dep)) ts = l.std - 135 * MIN; else if (ts == null) ts = l.std - 80 * MIN;
+        if (HOME.test(l.arr) && ts != null) { if (l.on - ts < 20 * DAY) for (let k = dayOf(ts); k <= dayOf(l.on - MIN); k++) mon(ymOf(k * DAY)).days.add(k); ts = null; } }); }
     R.forEach(r => { const m = mon(ymOf(r.s)); if (r.kind !== 'sby' && !r.a) m.duty += (r.e - r.s) / MIN; m[r.kind] = (m[r.kind] || 0) + 1;
       const a = dayOf(r.a ? r.s + 12 * 36e5 - DXB : r.s), b = r.a ? a + Math.max(1, Math.round((r.e - r.s) / DAY)) - 1 : dayOf(r.e - MIN);   // 全天事件：按日历日期
       for (let k = a; k <= b; k++) mon(ymOf(k * DAY)).days.add(k); });
@@ -89,7 +92,7 @@
     h += '<h4>🗓 ' + X('执勤天 / 休息天', 'Duty days / days off') + '</h4><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-around">' + pie(cm.dutyDays, cm.restDays, X('本月（至今）', 'This month (so far)')) + pie(yd, yr, X('最近 12 个月', 'Last 12 months')) + '</div>';
     h += '<table class="mo" style="margin-top:6px">' + ms.map(k => { const m = S.M[k], n = m.dutyDays + m.restDays || 1; return '<tr><td style="width:5.5em">' + ymLab(k, en) + '</td><td><div style="display:flex;height:16px;border:1.5px solid #000;border-radius:3px;overflow:hidden"><div style="background:#000;width:' + (100 * m.dutyDays / n).toFixed(1) + '%"></div><div style="background:#ccc;flex:1"></div></div></td><td class="r" style="width:4.5em">' + m.dutyDays + ' / ' + m.restDays + '</td><td class="r" style="width:4em">' + hm(m.duty) + '</td></tr>'; }).join('') + '</table>';
     h += '<div class="p">' + X('黑 = 执勤天，灰 = 休息天；右边：执勤 / 休息 天数、执勤小时', 'Black = duty days, grey = days off; right: duty / off days, duty hours') + '</div>';
-    h += '<div class="p" style="margin-top:6px">' + X('黑条 = 飞行时间，灰条 = 执勤时间。执勤：迪拜出发提前 1:25 报到、外站出发提前 1:20，到最后一段挡轮挡；模拟机、地面课按排班时间算。执勤天按迪拜日期：迪拜出发从接车（STD 前 2:15）算，过了零点就是新的一天；备份、模拟机、地面课都算执勤天。', 'Black = block, grey = duty. Duty: report 1:25 before STD from Dubai, 1:20 from outstations, to last on-block; sim/ground per roster. Duty days by Dubai date from pick-up (STD−2:15); standby, sim and ground count as duty days.') + '</div></div>';
+    h += '<div class="p" style="margin-top:6px">' + X('黑条 = 飞行时间，灰条 = 执勤时间。执勤：迪拜出发提前 1:25 报到、外站出发提前 1:20，到最后一段挡轮挡；模拟机、地面课按排班时间算。执勤天按迪拜日期：迪拜出发从接车（STD 前 2:15）算，过了零点就是新的一天；驻外（不在迪拜）的日子、备份、模拟机、地面课都算执勤天。', 'Black = block, grey = duty. Duty: report 1:25 before STD from Dubai, 1:20 from outstations, to last on-block; sim/ground per roster. Duty days by Dubai date from pick-up (STD−2:15); days away from Dubai, standby, sim and ground count as duty days.') + '</div></div>';
     return h;
   }
   root.LBSTATS = { compute, html, hm, simEntries, kindOf };

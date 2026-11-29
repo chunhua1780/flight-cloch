@@ -159,6 +159,16 @@
       mon(ymOf(d.start)).duty += (d.end - d.start) / MIN;
       for (var k = dayOf(d.dstart); k <= dayOf(d.end - MIN); k++) mon(ymOf(k * DAY)).days.add(k);
     });
+    {
+      var ts = null;
+      L.forEach(function (l) {
+        if (HOME.test(l.dep)) ts = l.std - 135 * MIN;else if (ts == null) ts = l.std - 80 * MIN;
+        if (HOME.test(l.arr) && ts != null) {
+          if (l.on - ts < 20 * DAY) for (var k = dayOf(ts); k <= dayOf(l.on - MIN); k++) mon(ymOf(k * DAY)).days.add(k);
+          ts = null;
+        }
+      });
+    }
     R.forEach(function (r) {
       var m = mon(ymOf(r.s));
       if (r.kind !== 'sby' && !r.a) m.duty += (r.e - r.s) / MIN;
@@ -271,7 +281,7 @@
       return '<tr><td style="width:5.5em">' + ymLab(k, en) + '</td><td><div style="display:flex;height:16px;border:1.5px solid #000;border-radius:3px;overflow:hidden"><div style="background:#000;width:' + (100 * m.dutyDays / n).toFixed(1) + '%"></div><div style="background:#ccc;flex:1"></div></div></td><td class="r" style="width:4.5em">' + m.dutyDays + ' / ' + m.restDays + '</td><td class="r" style="width:4em">' + hm(m.duty) + '</td></tr>';
     }).join('') + '</table>';
     h += '<div class="p">' + X('黑 = 执勤天，灰 = 休息天；右边：执勤 / 休息 天数、执勤小时', 'Black = duty days, grey = days off; right: duty / off days, duty hours') + '</div>';
-    h += '<div class="p" style="margin-top:6px">' + X('黑条 = 飞行时间，灰条 = 执勤时间。执勤：迪拜出发提前 1:25 报到、外站出发提前 1:20，到最后一段挡轮挡；模拟机、地面课按排班时间算。执勤天按迪拜日期：迪拜出发从接车（STD 前 2:15）算，过了零点就是新的一天；备份、模拟机、地面课都算执勤天。', 'Black = block, grey = duty. Duty: report 1:25 before STD from Dubai, 1:20 from outstations, to last on-block; sim/ground per roster. Duty days by Dubai date from pick-up (STD−2:15); standby, sim and ground count as duty days.') + '</div></div>';
+    h += '<div class="p" style="margin-top:6px">' + X('黑条 = 飞行时间，灰条 = 执勤时间。执勤：迪拜出发提前 1:25 报到、外站出发提前 1:20，到最后一段挡轮挡；模拟机、地面课按排班时间算。执勤天按迪拜日期：迪拜出发从接车（STD 前 2:15）算，过了零点就是新的一天；驻外（不在迪拜）的日子、备份、模拟机、地面课都算执勤天。', 'Black = block, grey = duty. Duty: report 1:25 before STD from Dubai, 1:20 from outstations, to last on-block; sim/ground per roster. Duty days by Dubai date from pick-up (STD−2:15); days away from Dubai, standby, sim and ground count as duty days.') + '</div></div>';
     return h;
   }
   root.LBSTATS = {
