@@ -167,6 +167,14 @@ function briefOne() {
   };
   const dep = apInfo(f.dep, T0, f.depRwy), dst = apInfo(f.arr, ETA, f.arrRwy);
   const alts = o.alternates.map(x => apInfo(x.icao, ETA + x.time * MIN)).filter(Boolean);
+  // 航路备降场（ETOPS / ERA）：每个最多 2 条重要通告
+  const wpa = ((o.dispatch || []).find(x => /WEATHER-PERMISSIBLE AIRPORTS/i.test(x)) || '').replace(/.*AIRPORTS\s*/i, '').split(/[\/\s]+/).filter(x => /^[A-Z]{4}$/.test(x) && x !== f.arr && x !== f.dep);   // ETOPS 航路备降场（签派写的那串）
+  const eras = (wpa.length ? wpa : null) || Object.keys(o.airports || {}).filter(k => (o.airports[k].roles || []).some(r => r === 'enroute' || r === 'fuelEnroute') && k !== f.dep && k !== f.arr && !o.alternates.some(a => a.icao === k)).slice(0, 10);
+  const erasI = eras.map(k => apInfo(k, T0 + (T.trip || 0) * MIN / 2)).filter(Boolean);
+  // 网上的机场提示（后台用 AI 搜索整理，存在云端 fidata/apweb/）
+  const web = ic => { try { return JSON.parse(lsGet('apweb.' + ic) || 'null'); } catch (e) { return null; } };
+  const webRow = [f.dep, f.arr].map(ic => { const w = web(ic); if (!w || !(w.zh || w.en)) return ''; return '<div><b>🌐 ' + ic + '</b> ' + esc(LANG === 'en' ? (w.en || w.zh) : (w.zh || w.en)) + '</div>'; }).filter(Boolean);
+  const webRowH = webRow.length ? '<tr><td colspan="2" class="sm2"><b>' + L2('网上的机场提示（飞行员经验，仅供参考）', 'Airport tips from the web (pilot reports, for awareness)') + '：</b>' + webRow.join('') + '</td></tr>' : '';
 
   // 航路上的雷暴 → 颠簸时段（起飞后几小时几分开始、持续多久）
   const hits = [];
@@ -229,13 +237,24 @@ function briefOne() {
     (x.known.length ? '<div class="sm2"><b>' + L2('已知问题', 'Known issues') + '：</b>' + esc(x.known.join('、')) + '</div>' : '') +
     '<div class="note" contenteditable="true" data-ph="' + L2('机组经验（会记住，下次自动出现）', 'Crew notes (remembered for next time)') + '" oninput="saveApNote(\'' + x.c.icao + '\', this)">' + esc(apNote(x.c.icao)) + '</div></td>';
   h += '<table class="bt"><tr><th style="width:50%">' + H('起飞机场', 'Departure') + '</th><th>' + H('目的地机场', 'Destination') + '</th></tr><tr>' + col('DEP', dep) + col('ARR', dst) + '</tr>' +
-    '<tr><td colspan="2" class="sm2"><b>' + L2('备降', 'Alternates') + '：</b>' + alts.map(x => x.c.icao + ' <span class="' + ({ green: 'kg', amber: 'ka', red: 'kr' }[x.a.rate] || '') + '">●</span>').join('  ') + '</td></tr></table>';
+    '<tr><td colspan="2" class="sm2"><b>' + L2('备降', 'Alternates') + '：</b>' + alts.map(x => x.c.icao + ' <span class="' + ({ green: 'kg', amber: 'ka', red: 'kr' }[x.a.rate] || '') + '">●</span>').join('  ') + '</td></tr>'
+    + (erasI.length ? '<tr><td colspan="2" class="sm2"><b>' + L2('航路备降场', 'Enroute alternates') + '：</b>' + erasI.map(x => '<div><b>' + x.c.icao + '</b> <span class="' + ({ green: 'kg', amber: 'ka', red: 'kr' }[x.a.rate] || '') + '">●</span> ' + esc([...new Set(x.nt.slice(0, 2).map(n => n.s).concat(x.known.slice(0, 3)))].join('、') || L2('没有重要通告', 'no significant NOTAMs')) + '</div>').join('') + '</td></tr>' : '')
+    + webRowH + '</table>';
   // 5. 燃油
+  // 额外油原因：代码翻成白话，加上签派备注里关于油的那一句（截短）
+  const RC = { ATC: ['ATC / 流控延误', 'ATC delays'], WX: ['天气', 'weather'], MEL: ['MEL 故障保留', 'MEL item'], ALTN: ['备降场', 'alternate'], OTH: ['其他', 'other'], TNK: ['带油', 'tankering'], HLD: ['等待', 'holding'], TAX: ['滑行', 'taxi'] };
+  const why = String(F.reason || '').split(/[\s,\/]+/).filter(c => RC[c]).map(c => L2(RC[c][0], RC[c][1]));
+  (o.dispatch || []).filter(x => /FUEL|HLDNG|HOLD|MEL\s/i.test(x)).slice(0, 3).forEach(x => { x = x.replace(/\s+/g, ' ').trim(); const y = /WXX\s+FUEL\s+ADDED\s+DUE\s+TO\s+(.*)/i.exec(x);
+    why.push(y ? L2('天气油：' + y[1].replace(/ENROUTE WXX/i, '航路天气').replace(/WXX FORECASTED AT DEST/i, '目的地预报有天气').replace(/AND THE VC SURROUNDING/i, '及周边').replace(/,/g, '、'), 'WX fuel: ' + y[1]) : x.slice(0, 140)); });
+  // 重量：起飞 / 落地 / 无油，离最大差多少（不到 2 t 或 1% 红色，不到 4% 黄色）
+  const wl = (k, z, e) => { const w = W[k]; if (!w) return ''; const m = w[1] - w[0], c = m < 2000 || m / w[1] < .01 ? 'kr' : m / w[1] < .04 ? 'ka' : '';
+    return '<span class="' + c + '">' + L2(z, e) + ' <b>' + t1(w[0]) + '</b> / ' + L2('最大 ', 'max ') + t1(w[1]) + '（' + L2('余 ', 'margin ') + t1(m) + '）</span>'; };
+  const wrow = W.etow || W.elwt ? '<tr><td colspan="7" class="sm2">' + [wl('etow', '起飞重量', 'TOW'), wl('elwt', '落地重量', 'LW'), wl('ezfw', '无油重量', 'ZFW')].filter(Boolean).join(' · ') + '</td></tr>' : '';
   if (F.ramp) {
     const cx = (F.cont ? F.cont.fuel : 0) + (F.extra ? F.extra.fuel : 0), cxm = (F.cont ? F.cont.time || 0 : 0) + (F.extra ? F.extra.time || 0 : 0);
     h += '<table class="bt fuel2"><tr><th>' + H('总油', 'Block') + '</th><th>' + H('航程', 'Trip') + '</th><th class="hl">' + H('应急', 'Cont') + '</th><th class="hl">' + H('额外', 'Extra') + '</th><th>' + H('备降', 'Altn') + '</th><th>' + H('储备', 'FRSV') + '</th><th class="hl">' + H('应急+额外', 'Cont+Extra') + '</th></tr>' +
       '<tr class="big"><td>' + t1(F.ramp.fuel) + '<small> ' + mm(F.ramp.time) + '</small></td><td>' + t1(F.trip && F.trip.fuel) + '</td><td class="hl">' + t1(F.cont && F.cont.fuel) + '<small> ' + (F.cont ? F.cont.time + "'" : '') + '</small></td><td class="hl">' + t1(F.extra && F.extra.fuel) + '<small> ' + (F.extra ? F.extra.time + "'" : '') + '</small></td><td>' + t1(F.altn && F.altn.fuel) + '<small> ' + (F.altn ? F.altn.icao : '') + '</small></td><td>' + t1(F.frsv && F.frsv.fuel) + '</td><td class="hl"><b>' + t1(cx) + '</b><small> ' + cxm + "'</small></td></tr>" +
-      (F.reason ? '<tr><td colspan="7" class="sm2">' + L2('额外油原因', 'Extra fuel reason') + '：' + esc(F.reason) + (o.dispatch || []).filter(x => /FUEL|HLDNG|HOLD/i.test(x)).slice(0, 2).map(x => ' · ' + esc(x)).join('') + '</td></tr>' : '') + '</table>';
+      (F.reason || why.length ? '<tr><td colspan="7" class="sm2"><b>' + L2('为什么加额外油', 'Why extra fuel') + '：</b>' + esc(why.join(L2('；', '; ')) || F.reason) + '</td></tr>' : '') + wrow + '</table>';
   }
   // 6. 航路 / 管制区
   h += '<table class="bt"><tr><th style="width:14%">' + H('时间', 'Time') + '</th><th style="width:30%">' + H('管制区', 'FIR') + '</th><th>' + H('重要通告', 'Significant NOTAMs') + '</th></tr>' +

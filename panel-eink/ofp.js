@@ -12,7 +12,7 @@ function llName(id) {
 (function (root) {
   'use strict';
 
-  var PV = 10;
+  var PV = 11;
   var MON = {
     JAN: 0,
     FEB: 1,
@@ -213,10 +213,10 @@ function llName(id) {
       return /DISPATCH\s+BRIEFING\s+INFO/.test(l);
     });
     out.dispatch = [];
-    if (di >= 0) for (var i = di + 1; i < L.length && !/CREW\s+NOTES/.test(L[i]); i++) {
+    if (di >= 0) for (var i = di + 1; i < L.length && !/CREW\s+NOTES|ETOPS\s+INFORMATION|SPEED\s+SCHEDULES|LAT\/LONG/.test(L[i]); i++) {
       var x = L[i].trim().replace(/\s+/g, ' ');
       if (!x) continue;
-      if (/^-\s/.test(x)) out.dispatch.push(x.slice(2));else if (out.dispatch.length) out.dispatch[out.dispatch.length - 1] += ' ' + x;
+      if (/^-/.test(x)) out.dispatch.push(x.replace(/^-\s*/, ''));else if (out.dispatch.length) out.dispatch[out.dispatch.length - 1] += ' ' + x;
     }
     out.dp = [];
     L.forEach(function (l, i) {

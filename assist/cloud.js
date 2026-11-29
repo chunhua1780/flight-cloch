@@ -49,6 +49,9 @@
           if (b) { const d = await b.json(); lsSet('aib.' + m.no + m.date, JSON.stringify({ ver: 4, t: d.t, items: d.items || [], dropped: 0, cloud: 1 })); }
         }
       }
+      // 网上的机场提示（后台 AI 整理）：接下来两天航班的起降机场，一周取一次
+      try { const want = new Set(); idx.forEach(x => { const m = x.meta || {}; if (m.std && m.std > now - 864e5 && m.std < now + 48 * 36e5) [m.dep, m.arr].forEach(c => c && want.add(c)); });
+        for (const c of want) { if (now - +(lsGet('apwebt.' + c) || 0) < 7 * 864e5) continue; const r4 = await gh('fidata/apweb/' + c + '.json'); if (r4) { lsSet('apweb.' + c, await r4.text()); lsSet('apwebt.' + c, String(now)); } } } catch (e) {}
       // 共享状态：手机上改的 ATD（最新的赢）
       try { if (S.ofp && !S.demo) { const k = keyOf(S.ofp), x = idx.find(e => e.k === k);
         if (x && x.st && +(lsGet('stn.' + k) || 0) < x.st) { const r3 = await gh('ofpdata/' + k + '.st.json'); if (r3) { const st = await r3.json(); lsSet('stn.' + k, String(x.st));

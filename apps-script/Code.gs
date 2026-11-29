@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-11-28b';
+const BACKEND_VER = '2026-11-29a';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -1403,6 +1403,7 @@ function ghPut_(path, b64, msg) { const cur = gh_('get', path); const body = { m
 function ofpSave_(j) {
   const k = String(j.k || '').replace(/[^\w.-]/g, ''); if (!k || !j.text || String(j.text).length < 1000) return { ok: false, error: 'no data' };
   if (!(PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN') || GITHUB_TOKEN_INLINE)) return { ok: false, error: 'no GITHUB_TOKEN' };
+  try { const m = j.meta || {}; [m.dep, m.arr].forEach(function (ic) { apWeb_(ic); }); } catch (e) {}   // 先上网整理起降机场的注意事项（每个机场 30 天更新一次），简报生成时就有了
   const gz = Utilities.gzip(Utilities.newBlob(String(j.text), 'text/plain', k + '.txt'));
   const r = ghPut_('ofpdata/' + k + '.txt.gz', Utilities.base64Encode(gz.getBytes()), 'ofp ' + k);
   if (!r || (r.code !== 200 && r.code !== 201)) return { ok: false, error: 'GitHub ' + (r && r.code) };
@@ -1673,4 +1674,20 @@ function clockApp_(p) {
   if (p.check) return { ok: true, ed: r.ed || 'pro' };
   const html = ghRawText_('clock/app.html'); if (!/<html/i.test(html)) return { ok: false, error: 'app unavailable' };
   return { ok: true, ed: r.ed || 'pro', html: html };
+}
+
+// ======== 起降机场：网上的飞行员注意事项（AI 带 Google 搜索整理，存 fidata/apweb/ICAO.json，30 天更新一次） ========
+function apWeb_(icao) {
+  icao = String(icao || '').toUpperCase(); if (!/^[A-Z]{4}$/.test(icao)) return null;
+  const path = 'fidata/apweb/' + icao + '.json';
+  try { const g = gh_('get', path); if (g && g.code === 200 && g.j) { const o = JSON.parse(Utilities.newBlob(Utilities.base64Decode(g.j.content)).getDataAsString('UTF-8')); if (Date.now() - (o.t || 0) < 30 * 864e5) return o; } } catch (e) {}
+  const prompt = 'You are briefing an Emirates Boeing 777 crew about airport ' + icao + '. Search the web (pilot forums, airport briefings, operator notes, recent NOTAM themes, PPRuNe, airline/airport guides) for practical things pilots say to watch out for at this airport: '
+    + 'terrain, typical weather and wind shear, runway/taxiway layout traps and hotspots, ATC habits and phraseology, noise abatement, GPS interference, stand/parking procedures, local rules. '
+    + 'Return ONLY a JSON object {"zh":"...","en":"..."}: each is at most 5 short bullet points separated by " · ", plain language, no sources, no marketing; zh in Simplified Chinese. If you find nothing reliable, return {"zh":"","en":""}.';
+  const r = gemCall_({ contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2 } });
+  if (!r.ok) return null;
+  let o = null; try { const m = /\{[\s\S]*\}/.exec(r.out); o = JSON.parse(m ? m[0] : r.out); } catch (e) { return null; }
+  o = { zh: String(o.zh || '').slice(0, 900), en: String(o.en || '').slice(0, 900), t: Date.now() };
+  try { ghPut_(path, Utilities.base64Encode(JSON.stringify(o), Utilities.Charset.UTF_8), 'apweb ' + icao); } catch (e) {}
+  return o;
 }
