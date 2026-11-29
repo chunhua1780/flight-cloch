@@ -222,6 +222,7 @@ html.eink #apn{border-color:#000}html.eink #apn .ah{color:#000}
 .rt .rr small{font-size:.72em;font-weight:700;color:#444}
 /* 起飞前：大卡片（OFP 编号 + 跑道 + 离场程序）、航班号下面红色起飞倒计时 */
 #arrc{display:none;background:#fff;border:3px solid #000;border-radius:12px;padding:6px 14px 8px;box-shadow:0 4px 14px rgba(0,0,0,.25);text-align:center}#arrc .h{font-size:13px;font-weight:900;color:#444}#arrc .rw{font-size:44px;font-weight:900;line-height:1}#arrc .rw small{font-size:16px;color:#444;margin-right:6px}#arrc .st{font-size:30px;font-weight:900;color:#1c5fc4;margin-top:2px}#arrc .btn{margin-top:6px}
+#nxring{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:5px solid #00c853;border-radius:50%;box-sizing:border-box;pointer-events:none;z-index:4;animation:nxb 1s steps(1) infinite}@keyframes nxb{50%{opacity:0}}
 #depc{display:none;background:#fff;border:3px solid #000;border-radius:12px;padding:4px 12px 6px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #depc .on{font-size:12px;font-weight:900;color:#444;letter-spacing:.06em}#depc .on b{display:block;font-size:52px;line-height:.95;color:#000;letter-spacing:-.02em}
 #depc .rw{font-size:22px;font-weight:900;line-height:1.15;margin-top:3px}#depc .rw small{font-size:13px;color:#444;margin-right:4px}#depc .sd{font-size:20px;font-weight:900;color:#1c5fc4}#depc .cd{font-size:30px;font-weight:900;color:var(--red);font-variant-numeric:tabular-nums;line-height:1.05;margin-top:4px}#depc .cd small{display:block;font-size:12px}#depc .pc{font-size:22px;font-weight:900;margin-top:4px;border-top:2px solid #000;padding-top:3px}#depc .pc small{font-size:13px;color:#444;margin-right:5px}#depc .pc i{font-size:15px;font-style:normal;color:#666}
@@ -295,7 +296,7 @@ html.eink .rf .ch.r,html.eink .rf .ch.b{background:#000;border-color:#000}html.e
   <div id="alc"><div class="ah"><b id="alt"></b><span class="ax" id="alc-x">✕</span></div><div id="alx"></div></div><span id="warn"></span>
   <div id="rk" style="display:none"></div><div id="chk"></div>
   <div id="empty"></div>
-  <div id="menu"><span class="btn" id="b-flash">◼︎ <span data-i="刷新屏幕（清残影）|Refresh screen"></span></span><span class="btn" id="b-up">🔄 <span data-i="更新|Update"></span></span><span class="btn" id="b-mode"></span><span class="btn" id="b-lang"></span><span class="btn" id="b-perm" style="display:none;color:var(--red)">🔆 <span data-i="允许控制背光|Backlight access"></span></span><span class="btn" id="b-pick">📂 <span data-i="选择飞行计划|Choose OFP"></span></span><input type="file" id="f-ofp" accept=".pdf,.txt,application/pdf,text/plain" style="display:none"><span class="btn" id="b-zfw">⚖ <span data-i="无油重量 ZFW|Zero fuel weight"></span></span><span class="btn" id="b-sb">📋 <span data-i="简报（简洁版）|Short brief"></span></span><span class="btn" id="b-pkg">📑 <span data-i="简报包|Brief pack"></span></span><span class="btn" id="b-log">📒 <span data-i="飞行记录本|Logbook"></span></span><span class="btn" id="b-fi">🛰 <span data-i="区域数据库|Intel DB"></span></span><span class="btn" id="b-snd"></span><span class="btn" id="b-gps" style="display:none;color:var(--red)">📍 <span data-i="允许 GPS|Allow GPS"></span></span><span class="btn" id="b-demo">▶ <span data-i="演示|Demo"></span></span><span class="btn" id="b-eink">◐ <span data-i="墨水屏 黑白|E-ink B/W"></span></span><span class="btn" id="b-upd">⬇︎ <span data-i="检查更新|Update app"></span></span><span class="btn" id="b-set">⚙︎ <span data-i="设置|Settings"></span></span></div>
+  <div id="menu"><span class="btn" id="b-flash">◼︎ <span data-i="刷新屏幕（清残影）|Refresh screen"></span></span><span class="btn" id="b-up">🔄 <span data-i="更新|Update"></span></span><span class="btn" id="b-mode"></span><span class="btn" id="b-lang"></span><span class="btn" id="b-perm" style="display:none;color:var(--red)">🔆 <span data-i="允许控制背光|Backlight access"></span></span><span class="btn" id="b-pick">📂 <span data-i="选择飞行计划|Choose OFP"></span></span><input type="file" id="f-ofp" accept=".pdf,.txt,application/pdf,text/plain" style="display:none"><span class="btn" id="b-zfw">⚖ <span data-i="无油重量 ZFW|Zero fuel weight"></span></span><span class="btn" id="b-sb">📋 <span data-i="简报（简洁版）|Short brief"></span></span><span class="btn" id="b-pkg">📑 <span data-i="简报包|Brief pack"></span></span><span class="btn" id="b-log">📒 <span data-i="飞行记录本|Logbook"></span></span><span class="btn" id="b-fi">🛰 <span data-i="区域数据库|Intel DB"></span></span><span class="btn" id="b-snd"></span><span class="btn" id="b-gps" style="display:none;color:var(--red)">📍 <span data-i="允许 GPS|Allow GPS"></span></span><span class="btn" id="b-demo">▶ <span data-i="演示|Demo"></span></span><span class="btn" id="b-eink">◐ <span data-i="墨水屏 黑白|E-ink B/W"></span></span><span class="btn" id="b-upd">⬆️ <span data-i="升级软件|Upgrade app"></span></span><span class="btn" id="b-set">⚙︎ <span data-i="设置|Settings"></span></span></div>
 </div>
 <div id="sheet"></div><div id="flash"></div>
 <div id="set">
@@ -418,7 +419,7 @@ const MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SE
 let busy = false, BAD = [];
 // 版本：网页版本（自动更新）+ App 版本
 const VER = () => { let w = '', a = ''; try { w = window.AndroidPanel && AndroidPanel.webVer ? AndroidPanel.webVer() : ''; a = window.AndroidPanel && AndroidPanel.version ? AndroidPanel.version() : ''; } catch (e) {} return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : ''); };
-const PAGEV = '202611291305';
+const PAGEV = '202611291308';
 async function update(quiet) {
   if (busy) return; if (!navigator.onLine) { MSG = '📵 ' + X('离线', 'Offline'); draw(); return; }
   if (!ls('key') && !GH().tok) { openSet(); return; }
@@ -687,14 +688,19 @@ function drawMap(L, el, ph, S, hot) {
   // 航路点（名字太挤就不写）
   g.font = '900 13px sans-serif'; let lastLab = null; const FIRWP = new Set((L.fi || []).map(f => f[2]));
   const nxt = ph === 1 ? N.find(w => w[1] > el) : null, FIRAT = {}; (L.fi || []).forEach(f => FIRAT[f[2]] = f);
+  let nxq = null;
   N.forEach((w, i) => { const q = xy(w[2], w[3]); if (q[0] < -20 || q[0] > W + 20 || q[1] < -20 || q[1] > H + 20) return;
     const fw = FIRWP.has(w[0]), soon = fw && ph === 1 && w[1] - el > 0 && w[1] - el <= 10;
-    if (nxt && w === nxt) { g.strokeStyle = MC.nx; g.lineWidth = LT ? 3.5 : 5; g.beginPath(); g.arc(q[0], q[1], LT ? 10 : 12, 0, 7); g.stroke(); }   // 下一个点：绿色圆圈
+    if (nxt && w === nxt) { nxq = q; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.arc(q[0], q[1], 8, 0, 7); g.fill(); g.stroke(); }   // 下一个点：白点黑边（外面闪烁的绿圈是单独一层）
     if (fw) { const f = FIRAT[w[0]], lab = '→ ' + f[0] + ' ' + f[1];   // 移交点：橙色，旁边写管制区；快到（10 分钟内）变红并闪
       if (!(soon && BLINK)) { g.font = '900 14px sans-serif'; const tw = g.measureText(lab).width; g.fillStyle = soon ? (LT ? '#e07000' : '#e00000') : MC.hoBg; g.fillRect(q[0] - tw / 2 - 4, q[1] + 9, tw + 8, 19); if (!LT) { g.strokeStyle = '#000'; g.lineWidth = 1; g.strokeRect(q[0] - tw / 2 - 4, q[1] + 9, tw + 8, 19); } g.fillStyle = soon ? '#fff' : MC.hoTx; g.fillText(lab, q[0] - tw / 2, q[1] + 24); g.font = '900 13px sans-serif'; } }
     g.fillStyle = MC.wp;
     if (fw) { g.strokeStyle = MC.ho; g.lineWidth = LT ? 3 : 4; g.fillStyle = soon ? MC.ho : '#fff'; g.beginPath(); g.arc(q[0], q[1], 6, 0, 7); g.fill(); g.stroke(); } else if (LT) g.fillRect(q[0] - 2.5, q[1] - 2.5, 5, 5); else { g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(q[0], q[1] - 6); g.lineTo(q[0] + 5.5, q[1] + 4); g.lineTo(q[0] - 5.5, q[1] + 4); g.closePath(); g.fill(); g.stroke(); }   // 移交点：橙色圆圈；普通航路点：白色三角
-    if (!lastLab || Math.hypot(q[0] - lastLab[0], q[1] - lastLab[1]) > 46 || i === N.length - 1) { g.fillStyle = LT ? 'rgba(255,255,255,.8)' : '#fff'; g.fillRect(q[0] + 5, q[1] - 16, g.measureText(w[0]).width + 4, 16); if (!LT) { g.strokeStyle = fw ? MC.ho : '#000'; g.lineWidth = 1; g.strokeRect(q[0] + 5, q[1] - 16, g.measureText(w[0]).width + 4, 16); } g.fillStyle = fw ? (LT ? '#c25a00' : '#000') : '#000'; g.fillText(w[0], q[0] + 7, q[1] - 4); lastLab = q; } });
+    if (nxt && w === nxt) { g.font = '900 18px sans-serif'; const tw = g.measureText(w[0]).width; g.fillStyle = '#fff'; g.fillRect(q[0] + 19, q[1] - 30, tw + 8, 22); g.strokeStyle = '#000'; g.lineWidth = 2; g.strokeRect(q[0] + 19, q[1] - 30, tw + 8, 22); g.fillStyle = '#000'; g.fillText(w[0], q[0] + 23, q[1] - 13); g.font = '900 13px sans-serif'; lastLab = q; }   // 下一个点：大一号黑字白底
+    else if (!lastLab || Math.hypot(q[0] - lastLab[0], q[1] - lastLab[1]) > 46 || i === N.length - 1) { g.fillStyle = LT ? 'rgba(255,255,255,.8)' : '#fff'; g.fillRect(q[0] + 5, q[1] - 16, g.measureText(w[0]).width + 4, 16); if (!LT) { g.strokeStyle = fw ? MC.ho : '#000'; g.lineWidth = 1; g.strokeRect(q[0] + 5, q[1] - 16, g.measureText(w[0]).width + 4, 16); } g.fillStyle = fw ? (LT ? '#c25a00' : '#000') : '#000'; g.fillText(w[0], q[0] + 7, q[1] - 4); lastLab = q; } });
+  // 下一个航路点：闪烁的绿圈（一层小元素，只有它在闪，不用整张地图重画）
+  { let r = $('nxring'); if (!r) { r = document.createElement('div'); r.id = 'nxring'; cv.parentNode.appendChild(r); }
+    if (nxq && nxq[0] > -20 && nxq[0] < W + 20 && nxq[1] > -20 && nxq[1] < H + 20) { r.style.left = (cv.offsetLeft + nxq[0]) + 'px'; r.style.top = (cv.offsetTop + nxq[1]) + 'px'; r.style.display = 'block'; } else r.style.display = 'none'; }
   // 飞机
   const ac = xy(P[0], P[1]); let hdg = 0;
   if (S && S.src === 'GPS' && GPS.fix && GPS.fix.trk >= 0 && GPS.fix.gs > 50) hdg = GPS.fix.trk * Math.PI / 180 + rot;
@@ -1309,7 +1315,7 @@ $('b-fi').onclick = async () => { ls('fit', '0'); MSG = '⏳ ' + X('下载区域
 $('b-snd').onclick = () => { ls('snd', ls('snd') === 'off' ? 'on' : 'off'); if (ls('snd') !== 'off') beep(1, false); draw(); };
 $('b-gps').onclick = () => { try { AndroidPanel.askGps(); } catch (e) {} };
 $('b-pick').onclick = () => pickOfp();
-$('b-upd').onclick = () => { try { if (window.AndroidPanel && AndroidPanel.checkNow) { AndroidPanel.checkNow(); MSG = '⏳ ' + X('正在检查新版本…（有新的会自动换上并显示「已更新」）', 'Checking for updates…'); } else { MSG = X('网页版：刷新页面就是最新', 'Web version: reload to update'); location.reload(); } } catch (e) {} draw(); };
+$('b-upd').onclick = () => { try { if (window.AndroidPanel && AndroidPanel.checkNow) { AndroidPanel.checkNow(); MSG = '⏳ ' + X('正在检查新版本…（有新的会自动换上并显示「已更新」）', 'Checking for updates…'); } else { MSG = '⏳ ' + X('正在下载最新版本…', 'Downloading the latest version…'); (async () => { try { const rs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : []; await Promise.all(rs.map(r => r.unregister())); const ks = window.caches ? await caches.keys() : []; await Promise.all(ks.map(k => caches.delete(k))); } catch (x) {} location.replace(location.pathname + '?r=' + Date.now()); })(); } } catch (e) {} draw(); };
 $('newb').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { ls('pin', b.dataset.k); draw(); } $('newb').style.display = 'none'; }; $('demob').onclick = () => demo();
 $('board').addEventListener('change', e => { if (e.target.id === 'zfwin' && CUR) setZfw(CUR, e.target.value); });
 $('board').addEventListener('keydown', e => { if (e.target.id === 'zfwin' && e.key === 'Enter' && CUR) setZfw(CUR, e.target.value); });
