@@ -418,7 +418,7 @@ const MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SE
 let busy = false, BAD = [];
 // 版本：网页版本（自动更新）+ App 版本
 const VER = () => { let w = '', a = ''; try { w = window.AndroidPanel && AndroidPanel.webVer ? AndroidPanel.webVer() : ''; a = window.AndroidPanel && AndroidPanel.version ? AndroidPanel.version() : ''; } catch (e) {} return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : ''); };
-const PAGEV = '202611281610';
+const PAGEV = '202611291305';
 async function update(quiet) {
   if (busy) return; if (!navigator.onLine) { MSG = '📵 ' + X('离线', 'Offline'); draw(); return; }
   if (!ls('key') && !GH().tok) { openSet(); return; }
@@ -517,7 +517,7 @@ const FIRN = [
   [/\bBIRDS?\b[^.]{0,60}(?:ACTIVIT|MIGRAT|FLOCK|STRIKE)/, 'amber', '鸟群活动', 'Bird activity'],
   [/ARTILLERY|FIRING|\bEXER\b|MIL(?:ITARY)? EXERCISE|PARA DROP|DANGER AREA|DNG AREA|RESTRICTED AREA|PROHIBITED/, 'amber', '军事活动 / 限制区', 'Military activity / restricted area']
 ];
-const SV = 6;   // 摘要格式版本：旧的（没有航路坐标）有网时会重新读
+const SV = 7;   // 摘要格式版本：旧的（没有航路坐标）有网时会重新读
 const FIRALIAS = { ZGGG: 'ZGZU', ZGNN: 'ZGZU', ZJSY: 'ZJSA', ZPPP: 'ZPKM', ZBAA: 'ZBPE', ZSSS: 'ZSHA', ZHHH: 'ZHWH', ZLLL: 'ZLHW', ZWWW: 'ZWUQ' };
 function summarize(o) {
   const f = o.flight, t = o.times, W = o.weights || {}, F = o.fuel || {}, N = o.navlog || [], X = wptFill(N, Object.assign({}, o.fixes || {}));   // 缺坐标的点用上传的航路点数据库补
@@ -530,7 +530,7 @@ function summarize(o) {
     WX.notams(o.notams[icao], at).filter(n => n.lv !== 'info').slice(0, 5).forEach(n => out.push({ lv: n.lv, zh: role[0] + ' ' + icao + '：' + n.zh, en: role[1] + ' ' + icao + ': ' + n.en, loc: icao, id: n.ids[0] }));
     return out;
   };
-  const leg = { sv: SV, ofpn: f.ofpn || 0, drw: f.depRwy || '', arw: f.arrRwy || '', sid: ((o.navlog || [])[1] && /^[A-Z]{2,6}\d[A-Z]$/.test(o.navlog[1].awy || '') ? o.navlog[1].awy : ''), star: (() => { const z = (o.navlog || [])[(o.navlog || []).length - 1]; return z && /^[A-Z]{2,6}\d[A-Z]$/.test(z.awy || '') ? z.awy : ''; })(), k: f.no + f.date, no: f.no, date: f.date, dep: f.dep, arr: f.arr, ai: f.depIata, bi: f.arrIata, reg: f.reg || '', ty: f.type || '',
+  const leg = { sv: SV, ofpn: f.ofpn || 0, drw: f.depRwy || '', arw: f.arrRwy || '', sid: ((o.navlog || [])[1] && /^[A-Z]{3,6}\d[A-Z]?$/.test(o.navlog[1].awy || '') ? o.navlog[1].awy : ''), star: (() => { const z = (o.navlog || [])[(o.navlog || []).length - 1]; return z && /^[A-Z]{3,6}\d[A-Z]?$/.test(z.awy || '') ? z.awy : ''; })(), k: f.no + f.date, no: f.no, date: f.date, dep: f.dep, arr: f.arr, ai: f.depIata, bi: f.arrIata, reg: f.reg || '', ty: f.type || '',
     cs: f.cs || '', std: t.std, tx: t.taxi || 0, tr: t.trip || 0, fl: (+(String(t.crzFl || '').replace(/\D/g, '')) || 350) * 100, n: N.map(w => X[w.id] ? [w.id, w.t, Math.round(X[w.id][0] * 1000) / 1000, Math.round(X[w.id][1] * 1000) / 1000] : [w.id, w.t]), fi: (o.firs || []).filter(x => x.wp).map(x => [x.name.replace(/ FIR$/, ''), x.code, x.wp, x.t]), c: [], R: { dep: [], enr: [], arr: [] }, ap: [f.dep, f.arr].concat((o.alternates || []).map(a => a.icao)), nt: {} };
   // 全部通告（每个机场、每个管制区）：编号、原文、生效时间 —— 点开能看全文、译文、地图上的区域
   Object.keys(o.notams || {}).forEach(k => { leg.nt[k] = o.notams[k].map(n => [n.id, n.text, n.from, n.to]); });

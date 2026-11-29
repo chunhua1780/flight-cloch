@@ -145,6 +145,9 @@ function saveApNote(icao, el) { try { localStorage.setItem('fa.apnote.' + icao, 
 function saveFlNote(key, el) { try { localStorage.setItem('fa.flnote.' + key, el.innerText.trim()); } catch (e) {} }
 const flNote = key => { try { return localStorage.getItem('fa.flnote.' + key) || ''; } catch (e) { return ''; } };
 
+// 简洁版：只要要点（主要影响、起降天气 2 句、通告、备降、航路备降场、油、重量、网上提示）
+let BRIEF_MINI = 0;
+function briefMini() { BRIEF_MINI = 1; try { return briefOne(); } finally { BRIEF_MINI = 0; } }
 function briefOne() {
   const o = S.ofp, f = o.flight, T = o.times, F = o.fuel || {}, W = o.weights || {};
   const T0 = tb(), ETA = atP(T.trip || 0);
@@ -225,17 +228,17 @@ function briefOne() {
   // 2. 今天的主要影响
   h += '<div class="bh">' + H('今天的主要影响', 'Key threats today') + '</div><div class="chips2">' + (chips.length ? chips.map(c => '<span class="ch ' + c.lv + '">' + esc(c.s) + '</span>').join('') : '<span class="ch g">' + L2('没有特别影响', 'Nothing significant') + '</span>') + '</div>';
   // 3. 客舱 / 颠簸
-  h += '<table class="bt"><tr><th style="width:24%">' + H('客舱简报', 'Cabin brief') + '</th><td>' +
+  if (!BRIEF_MINI) h += '<table class="bt"><tr><th style="width:24%">' + H('客舱简报', 'Cabin brief') + '</th><td>' +
     L2('飞行 <b>' + mm(T.trip) + '</b>，约 <b>' + hmZ(ETA) + '</b> 落地。', 'Flight <b>' + mm(T.trip) + '</b>, landing about <b>' + hmZ(ETA) + '</b>. ') +
     (wins.length ? wins.map(w => L2('<b class="kr">起飞后 ' + mm(w.from) + ' 开始，约 ' + mm(w.to - w.from) + '</b> 经过雷暴区（' + w.aps.slice(0, 3).join('/') + ' 附近），可能颠簸。', '<b class="kr">From T/O+' + mm(w.from) + ' for about ' + mm(w.to - w.from) + '</b> thunderstorm area (' + w.aps.slice(0, 3).join('/') + '), turbulence likely. ')).join('') +
       L2('服务安排在起飞后 ' + mm(wins[0].from) + ' 以前完成或之后再做。', 'Plan service before T/O+' + mm(wins[0].from) + ' or after.') : L2('航路沿线预报没有雷暴。', 'No thunderstorms forecast along the route.')) +
     (dst && dst.wxh.length ? L2(' 下降落地：<b>' + dst.wxh.join('、') + '</b>，可能颠簸。', ' Descent: <b>' + dst.wxh.join(', ') + '</b>, possible bumps.') : '') + '</td></tr></table>';
   // 4. 起飞 / 目的地
   const col = (lab, x) => !x ? '<td></td>' : '<td><div class="ap2">' + lab + ' <b>' + x.c.icao + '</b> ' + catTag(x.c.ek ? catAt(x.c.ek, x.t) : null) + ' <span class="sm">' + hmZ(x.t) + (x.rwy ? ' · RWY ' + esc(x.rwy) : '') + (x.elev != null ? ' · ' + x.elev + ' ft' : '') + '</span></div>' +
-    '<div><span class="' + ({ green: 'kg', amber: 'ka', red: 'kr' }[x.a.rate] || '') + '">●</span> ' + esc((x.a.w && x.a.src !== 'none' ? WX.say(x.a.w, LANG === 'en' ? 'en' : 'zh') : [L2('没有预报', 'no forecast')]).join(' · ')) + '</div>' +
+    '<div><span class="' + ({ green: 'kg', amber: 'ka', red: 'kr' }[x.a.rate] || '') + '">●</span> ' + esc((x.a.w && x.a.src !== 'none' ? WX.say(x.a.w, LANG === 'en' ? 'en' : 'zh') : [L2('没有预报', 'no forecast')]).slice(0, BRIEF_MINI ? 2 : 99).join(' · ')) + '</div>' +
     (x.nt.length ? '<div class="sm2">' + x.nt.map(n => '<span class="' + (n.lv === 'red' ? 'kr' : 'ka') + '">▪ ' + esc(n.s) + '</span>').join('<br>') + '</div>' : '') +
     (x.known.length ? '<div class="sm2"><b>' + L2('已知问题', 'Known issues') + '：</b>' + esc(x.known.join('、')) + '</div>' : '') +
-    '<div class="note" contenteditable="true" data-ph="' + L2('机组经验（会记住，下次自动出现）', 'Crew notes (remembered for next time)') + '" oninput="saveApNote(\'' + x.c.icao + '\', this)">' + esc(apNote(x.c.icao)) + '</div></td>';
+    (BRIEF_MINI ? '' : '<div class="note" contenteditable="true" data-ph="' + L2('机组经验（会记住，下次自动出现）', 'Crew notes (remembered for next time)') + '" oninput="saveApNote(\'' + x.c.icao + '\', this)">' + esc(apNote(x.c.icao)) + '</div>') + '</td>';
   h += '<table class="bt"><tr><th style="width:50%">' + H('起飞机场', 'Departure') + '</th><th>' + H('目的地机场', 'Destination') + '</th></tr><tr>' + col('DEP', dep) + col('ARR', dst) + '</tr>' +
     '<tr><td colspan="2" class="sm2"><b>' + L2('备降', 'Alternates') + '：</b>' + alts.map(x => x.c.icao + ' <span class="' + ({ green: 'kg', amber: 'ka', red: 'kr' }[x.a.rate] || '') + '">●</span>').join('  ') + '</td></tr>'
     + (erasI.length ? '<tr><td colspan="2" class="sm2"><b>' + L2('航路备降场', 'Enroute alternates') + '：</b>' + erasI.map(x => '<div><b>' + x.c.icao + '</b> <span class="' + ({ green: 'kg', amber: 'ka', red: 'kr' }[x.a.rate] || '') + '">●</span> ' + esc([...new Set(x.nt.slice(0, 2).map(n => n.s).concat(x.known.slice(0, 3)))].join('、') || L2('没有重要通告', 'no significant NOTAMs')) + '</div>').join('') + '</td></tr>' : '')
@@ -257,12 +260,12 @@ function briefOne() {
       (F.reason || why.length ? '<tr><td colspan="7" class="sm2"><b>' + L2('为什么加额外油', 'Why extra fuel') + '：</b>' + esc(why.join(L2('；', '; ')) || F.reason) + '</td></tr>' : '') + wrow + '</table>';
   }
   // 6. 航路 / 管制区
-  h += '<table class="bt"><tr><th style="width:14%">' + H('时间', 'Time') + '</th><th style="width:30%">' + H('管制区', 'FIR') + '</th><th>' + H('重要通告', 'Significant NOTAMs') + '</th></tr>' +
+  if (!BRIEF_MINI) h += '<table class="bt"><tr><th style="width:14%">' + H('时间', 'Time') + '</th><th style="width:30%">' + H('管制区', 'FIR') + '</th><th>' + H('重要通告', 'Significant NOTAMs') + '</th></tr>' +
     legs.map(l => { const r = firSummary(firNotams(l.code, l.tIn, l.tOut).filter(x => x.lv !== 'info')); const sp = SPECIAL_FIR[l.code];
       return '<tr' + (r.some(x => x.lv === 'red') || sp ? ' class="rw"' : '') + '><td>' + hmZ(l.tIn) + '<small> +' + mm(l.from) + '</small></td><td><b>' + l.wp + '</b> ▸ ' + esc(l.name.replace(/ (FIR|UIR)$/, '')) + (sp ? ' <span class="kr">' + L2(sp[0], sp[1]) + '</span>' : '') + '</td><td class="sm2">' + (r.map(x => '<span class="' + (x.lv === 'red' ? 'kr' : 'ka') + '">' + L2(x.zh, x.en) + '</span>').join(' · ') || '—') + '</td></tr>'; }).join('') +
     ((o.dp || []).length ? '<tr><td colspan="3" class="sm2"><b>DP</b> ' + esc((o.dp[0][0] || '').replace(/^DP\s+\S+\s+\S+\s+-\s+/, '')) + ' — ' + L2('之前返回 ' + f.dep + '，之后继续 ' + f.arr, 'before: return ' + f.dep + ', after: continue ' + f.arr) + '</td></tr>' : '') + '</table>';
   // 7. 机组补充
-  h += '<div class="bh">' + H('机组补充（其他可能的影响）', 'Crew additions (other threats)') + '</div><div class="note big" contenteditable="true" data-ph="' + L2('在这里写今天的其他威胁和对策……', 'Write other threats and mitigations here…') + '" oninput="saveFlNote(\'' + key + '\', this)">' + esc(flNote(key)) + '</div>';
+  if (!BRIEF_MINI) h += '<div class="bh">' + H('机组补充（其他可能的影响）', 'Crew additions (other threats)') + '</div><div class="note big" contenteditable="true" data-ph="' + L2('在这里写今天的其他威胁和对策……', 'Write other threats and mitigations here…') + '" oninput="saveFlNote(\'' + key + '\', this)">' + esc(flNote(key)) + '</div>';
   h += '<div class="foot">' + L2('仅供辅助了解情况，以公司 OFP / EFB / 签派 / ATC 为准 · NOTAM 按关键词挑出，以原文为准', 'Awareness aid only — company OFP / EFB / dispatch / ATC prevail · NOTAM items are keyword-based') + '</div>';
   return h;
 }
