@@ -110,7 +110,7 @@ function _lbAutoAdsb() {
           now = Date.now();
           n = 0;
           _iterator = _createForOfIteratorHelperLoose(LBK.filter(function (x) {
-            return x.std > now - 3 * 864e5 && now > (x.ldg || 0) + 20 * MIN && ['to', 'ldg', 'offB', 'onB'].some(function (f) {
+            return !x.sim && x.std > now - 3 * 864e5 && now > (x.ldg || 0) + 20 * MIN && ['to', 'ldg', 'offB', 'onB'].some(function (f) {
               return !x.src || (LBRK[x.src[f]] || 0) < 2;
             });
           }).slice(0, 4));
@@ -143,7 +143,7 @@ function lbSync() {
 }
 function _lbSync() {
   _lbSync = _asyncToGenerator(_regenerator().m(function _callee3() {
-    var send, j, _t2;
+    var rr, send, j, _t2, _t3;
     return _regenerator().w(function (_context3) {
       while (1) switch (_context3.p = _context3.n) {
         case 0:
@@ -164,10 +164,38 @@ function _lbSync() {
           _context3.p = 3;
           _t2 = _context3.v;
         case 4:
+          _context3.p = 4;
+          if (!(Date.now() - +(ls('rosterT') || 0) > 6 * 36e5)) {
+            _context3.n = 6;
+            break;
+          }
+          _context3.n = 5;
+          return postK({
+            action: 'roster',
+            days: 400
+          });
+        case 5:
+          rr = _context3.v;
+          if (rr && rr.ok) {
+            ls('roster', JSON.stringify(rr.ev));
+            ls('rosterT', String(Date.now()));
+            LBSTATS.simEntries(rr.ev).forEach(function (x) {
+              if (!LBK.some(function (e) {
+                return e.k === x.k;
+              })) lbPut(x);
+            });
+          }
+        case 6:
+          _context3.n = 8;
+          break;
+        case 7:
+          _context3.p = 7;
+          _t3 = _context3.v;
+        case 8:
           send = Object.keys(LBQ).map(function (k) {
             return LBQ[k];
           });
-          _context3.n = 5;
+          _context3.n = 9;
           return postK({
             action: 'lbsync',
             entries: send,
@@ -175,15 +203,15 @@ function _lbSync() {
             setU: 0,
             table: null
           });
-        case 5:
+        case 9:
           j = _context3.v;
           if (!(!j || !j.ok)) {
-            _context3.n = 6;
+            _context3.n = 10;
             break;
           }
           lbMsg = '⚠️ ' + (j && j.error || '?');
           return _context3.a(2);
-        case 6:
+        case 10:
           LBQ = {};
           LBK = (j.entries || []).filter(function (e) {
             return !e.del;
@@ -193,10 +221,10 @@ function _lbSync() {
           if (j.set) ls('lbset', JSON.stringify(j.set));
           lbSave();
           lbMsg = '✅ ' + XS('已同步 ' + LBK.length + ' 条', 'Synced ' + LBK.length + ' entries');
-        case 7:
+        case 11:
           return _context3.a(2);
       }
-    }, _callee3, null, [[1, 3]]);
+    }, _callee3, null, [[4, 7], [1, 3]]);
   }));
   return _lbSync.apply(this, arguments);
 }
@@ -414,7 +442,7 @@ function openLog() {
 }
 function _openLog() {
   _openLog = _asyncToGenerator(_regenerator().m(function _callee6() {
-    var sh, _paint, _t3;
+    var sh, _paint, _t4;
     return _regenerator().w(function (_context6) {
       while (1) switch (_context6.p = _context6.n) {
         case 0:
@@ -428,6 +456,13 @@ function _openLog() {
                 return x.k === String(L.k).replace(/[^\w.-]/g, '');
               });
             sh.innerHTML = '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:17px">📒 ' + XS('飞行记录本', 'Logbook') + '</b><span style="flex:1"></span>' + '<span class="btn sg' + (S.fmt === 'caac' ? ' on' : '') + '" data-fmt="caac">中国民航</span><span class="btn sg' + (S.fmt !== 'caac' ? ' on' : '') + '" data-fmt="jepp">Jeppesen</span><span class="btn" id="lb-a">📡 ADS-B</span><span class="btn" id="lb-x">✕</span></div>' + '<div class="ok">' + esc(lbMsg) + (Object.keys(LBQ).length ? ' · ' + Object.keys(LBQ).length + XS(' 条改动等有网同步', ' change(s) waiting') : '') + '</div>' + (L && !L.noOfp && !have ? '<span class="btn" id="lb-add">＋ ' + XS('记下这班 ', 'Log this flight ') + esc(L.no) + ' ' + esc(L.ai) + '→' + esc(L.bi) + '</span>' : '') + '<div style="display:flex;gap:6px;margin:6px 0"><span class="btn sg' + (LBV !== 'tab' ? ' on' : '') + '" data-lbv="sum">📊 ' + XS('最近 + 统计', 'Recent + stats') + '</span><span class="btn sg' + (LBV === 'tab' ? ' on' : '') + '" data-lbv="tab">📒 ' + XS('完整记录本', 'Full logbook') + '</span></div>' + (LBV !== 'tab' ? LBSTATS.html(LBK, {
+              roster: function () {
+                try {
+                  return JSON.parse(ls('roster') || '[]');
+                } catch (e) {
+                  return [];
+                }
+              }(),
               lang: LANG === 'en' ? 'en' : 'zh',
               bfBlk: (S.bf || {}).block || 0,
               bfLdg: ((S.bf || {}).ldD || 0) + ((S.bf || {}).ldNn || 0)
@@ -445,7 +480,7 @@ function _openLog() {
                     _paint();
                     n = 0;
                     _iterator2 = _createForOfIteratorHelperLoose(LBK.filter(function (x) {
-                      return x.std > Date.now() - 7 * 864e5;
+                      return !x.sim && x.std > Date.now() - 7 * 864e5;
                     }));
                   case 1:
                     if ((_step2 = _iterator2()).done) {
@@ -549,8 +584,8 @@ function _openLog() {
           break;
         case 3:
           _context6.p = 3;
-          _t3 = _context6.v;
-          lbMsg = '⚠️ ' + _t3.message;
+          _t4 = _context6.v;
+          lbMsg = '⚠️ ' + _t4.message;
         case 4:
           _paint();
         case 5:

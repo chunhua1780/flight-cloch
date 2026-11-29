@@ -23,6 +23,10 @@
     if (!navigator.onLine) { cloudMsg = 'off'; chip(); if (!quiet) toast('📵 ' + T('当前无网络，回头有网会自动同步', 'Offline — will sync when online')); return; }
     if (!key) { cloudMsg = 'nokey'; chip(); if (!quiet) toast(T('这台设备还没填时钟后台口令', 'No backend password on this device')); return; }
     cloudBusy = true; cloudMsg = 'busy'; chip();
+    // 排班历史（模拟机、备份、地面课）：统计执勤天用；模拟机自动记进记录本（已有的不动）
+    try { if (Date.now() - +(localStorage.getItem('fa.rosterT') || 0) > 6 * 36e5) { const rr = await (await fetch(clockUrl() + '?k=' + encodeURIComponent(key), { method: 'POST', body: JSON.stringify({ action: 'roster', days: 400 }) })).json();
+      if (rr && rr.ok) { localStorage.setItem('fa.roster', JSON.stringify(rr.ev)); localStorage.setItem('fa.rosterT', String(Date.now()));
+        if (window.LBSTATS) LBSTATS.simEntries(rr.ev).forEach(x => { if (!LB.some(e => e.k === x.k)) LB.push(Object.assign(x, { role: SET.role })); }); sv(KEY, LB); } } } catch (e) {}
     try {
       const now = Date.now(), have = new Set(LB.map(e => e.k)), send = [];
       LB.forEach(e => { if (SY.h[e.k] !== hsh(strip(e))) { e.u = now; send.push(e); } });
@@ -221,7 +225,7 @@
   const curKey = () => (typeof S !== 'undefined' && S.ofp) ? keyOf(S.ofp) : null;
   function render() {
     const cur = curKey() ? (LB.find(x => x.k === curKey()) || fromOfp()) : null, e = editK ? LB.find(x => x.k === editK) : cur;
-    $('lb-pg').innerHTML = '<div class="noprint">' + settings() + '<h3 style="margin:14px 0 6px">' + (editK && editK !== curKey() ? '✏️ ' + T('修改记录', 'Edit record') : '✈️ ' + T('这一班', 'This flight')) + '</h3>' + editor(e) + '<details open style="margin:14px 0"><summary style="font-size:18px;font-weight:800;cursor:pointer">📊 ' + T('最近 30 天 + 每月统计', 'Last 30 days + monthly stats') + '</summary>' + (window.LBSTATS ? LBSTATS.html(LB, { lang: T('a', 'b') === 'b' ? 'en' : 'zh', bfBlk: SET.bf.block || 0, bfLdg: (SET.bf.ldD || 0) + (SET.bf.ldNn || 0) }) : '') + '</details></div><div class="lpaper">' + table() + '</div>';
+    $('lb-pg').innerHTML = '<div class="noprint">' + settings() + '<h3 style="margin:14px 0 6px">' + (editK && editK !== curKey() ? '✏️ ' + T('修改记录', 'Edit record') : '✈️ ' + T('这一班', 'This flight')) + '</h3>' + editor(e) + '<details open style="margin:14px 0"><summary style="font-size:18px;font-weight:800;cursor:pointer">📊 ' + T('最近 30 天 + 每月统计', 'Last 30 days + monthly stats') + '</summary>' + (window.LBSTATS ? LBSTATS.html(LB, { roster: ld('fa.roster', []), lang: T('a', 'b') === 'b' ? 'en' : 'zh', bfBlk: SET.bf.block || 0, bfLdg: (SET.bf.ldD || 0) + (SET.bf.ldNn || 0) }) : '') + '</details></div><div class="lpaper">' + table() + '</div>';
     $('lb-fmt').querySelectorAll('span').forEach(x => x.classList.toggle('on', x.dataset.v === SET.fmt));
     // 输入框：改完马上保存
     $('lb-pg').querySelectorAll('[data-f]').forEach(inp => inp.onchange = () => {

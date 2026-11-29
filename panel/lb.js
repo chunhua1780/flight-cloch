@@ -26,11 +26,13 @@ async function lbAdsb(e) {
 }
 // 最近 3 天落地了、时间还不是 ADS-B / 手改的记录：自动去取
 async function lbAutoAdsb() { const now = Date.now(); let n = 0;
-  for (const e of LBK.filter(x => x.std > now - 3 * 864e5 && now > (x.ldg || 0) + 20 * MIN && ['to', 'ldg', 'offB', 'onB'].some(f => !x.src || (LBRK[x.src[f]] || 0) < 2)).slice(0, 4)) { if (await lbAdsb(e)) n++; }
+  for (const e of LBK.filter(x => !x.sim && x.std > now - 3 * 864e5 && now > (x.ldg || 0) + 20 * MIN && ['to', 'ldg', 'offB', 'onB'].some(f => !x.src || (LBRK[x.src[f]] || 0) < 2)).slice(0, 4)) { if (await lbAdsb(e)) n++; }
   return n; }
 async function lbSync() {
   if (!navigator.onLine || !ls('key')) { lbMsg = '📵 ' + X('离线：显示手机里保存的记录，改动有网时再同步', 'Offline — showing saved records; changes sync when online'); return; }
   try { await lbAutoAdsb(); } catch (x) {}
+  try { if (Date.now() - +(ls('rosterT') || 0) > 6 * 36e5) { const rr = await postK({ action: 'roster', days: 400 }); if (rr && rr.ok) { ls('roster', JSON.stringify(rr.ev)); ls('rosterT', String(Date.now()));   // 排班历史：执勤天统计 + 模拟机记进记录本
+    LBSTATS.simEntries(rr.ev).forEach(x => { if (!LBK.some(e => e.k === x.k)) lbPut(x); }); } } } catch (x) {}
   const send = Object.keys(LBQ).map(k => LBQ[k]);
   const j = await postK({ action: 'lbsync', entries: send, set: null, setU: 0, table: null });
   if (!j || !j.ok) { lbMsg = '⚠️ ' + ((j && j.error) || '?'); return; }
@@ -99,10 +101,10 @@ async function openLog() {
       + '<div class="ok">' + esc(lbMsg) + (Object.keys(LBQ).length ? ' · ' + Object.keys(LBQ).length + XS(' 条改动等有网同步', ' change(s) waiting') : '') + '</div>'
       + (L && !L.noOfp && !have ? '<span class="btn" id="lb-add">＋ ' + XS('记下这班 ', 'Log this flight ') + esc(L.no) + ' ' + esc(L.ai) + '→' + esc(L.bi) + '</span>' : '')
       + '<div style="display:flex;gap:6px;margin:6px 0"><span class="btn sg' + (LBV !== 'tab' ? ' on' : '') + '" data-lbv="sum">📊 ' + XS('最近 + 统计', 'Recent + stats') + '</span><span class="btn sg' + (LBV === 'tab' ? ' on' : '') + '" data-lbv="tab">📒 ' + XS('完整记录本', 'Full logbook') + '</span></div>'
-      + (LBV !== 'tab' ? LBSTATS.html(LBK, { lang: LANG === 'en' ? 'en' : 'zh', bfBlk: (S.bf || {}).block || 0, bfLdg: ((S.bf || {}).ldD || 0) + ((S.bf || {}).ldNn || 0) }) :
+      + (LBV !== 'tab' ? LBSTATS.html(LBK, { roster: (() => { try { return JSON.parse(ls('roster') || '[]'); } catch (e) { return []; } })(), lang: LANG === 'en' ? 'en' : 'zh', bfBlk: (S.bf || {}).block || 0, bfLdg: ((S.bf || {}).ldD || 0) + ((S.bf || {}).ldNn || 0) }) :
       lbTable(S)) + '<div class="ok" style="font-size:12px">' + XS('表格可以左右滑动（手机横过来看更舒服）。点时刻可以改（UTC，4 位）。P = 计划、E = 估算、A = ADS-B、✎ = 手改；等级高的为准（手改 > ADS-B > 估算 > 计划），同一等级用最后改的。导出、承前数据、个人信息在 iPad 记录本里设置，这里自动同步。', 'Tap a time to edit (UTC). P = planned. Export and settings are on the iPad.') + '</div>';
     $('lb-x').onclick = () => { sh.style.display = 'none'; draw(); };
-    $('lb-a').onclick = async () => { lbMsg = '⏳ ' + XS('取 ADS-B 起降时间…', 'Loading ADS-B times…'); paint(); let n = 0; for (const e of LBK.filter(x => x.std > Date.now() - 7 * 864e5)) { if (await lbAdsb(e)) n++; } lbMsg = n ? '✅ ' + XS('更新了 ' + n + ' 条（手改的不动）', n + ' updated (edited times kept)') : XS('没有新的 ADS-B 时间', 'No new ADS-B times'); paint(); lbSync().then(paint); };
+    $('lb-a').onclick = async () => { lbMsg = '⏳ ' + XS('取 ADS-B 起降时间…', 'Loading ADS-B times…'); paint(); let n = 0; for (const e of LBK.filter(x => !x.sim && x.std > Date.now() - 7 * 864e5)) { if (await lbAdsb(e)) n++; } lbMsg = n ? '✅ ' + XS('更新了 ' + n + ' 条（手改的不动）', n + ' updated (edited times kept)') : XS('没有新的 ADS-B 时间', 'No new ADS-B times'); paint(); lbSync().then(paint); };
     sh.querySelectorAll('[data-lbv]').forEach(b => b.onclick = () => { LBV = b.dataset.lbv; ls('lbv', LBV); paint(); });
     sh.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { ls('lbfmt', b.dataset.fmt); paint(); });
     if ($('lb-add')) $('lb-add').onclick = () => { lbFromLeg(CUR); lbMsg = '✅ ' + XS('已记下（有网时同步到所有设备）', 'Logged (syncs when online)'); paint(); lbSync().then(paint); };

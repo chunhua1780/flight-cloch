@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-11-29a';
+const BACKEND_VER = '2026-11-29b';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -98,6 +98,8 @@ function postJson_(text) {
   if (j.action === 'kb') return JSON.stringify(kbGet_());
   // 飞行记录本：云端保存（你自己 Google Drive 里的一个表格）
   if (j.action === 'lbsync') return JSON.stringify(lbSync_(j));
+  // 排班历史（过去 400 天）：模拟机、备份、地面课、休假……统计执勤天 / 休息天、模拟机记进记录本
+  if (j.action === 'roster') { const days = Math.min(400, Math.max(1, +j.days || 400)), now = new Date(); return JSON.stringify({ ok: true, ev: events_(new Date(now.getTime() - days * 864e5), new Date(now.getTime() + 40 * 864e5)).map(function (e) { return { t: e.title, s: Date.parse(e.start), e: Date.parse(e.end), a: e.allDay ? 1 : 0, k: e.kind || '' }; }) }); }
   // 邮箱里的 OFP PDF：列出最近的附件 + 排班上的航段；按需下载
   // 诊断：飞行助手把「粘贴时剪贴板里有什么」报上来，方便远程排查（只存最近 30 条，没有 OFP 内容）
   if (j.action === 'diag') { const pr = PropertiesService.getScriptProperties(); let L = []; try { L = JSON.parse(pr.getProperty('diag_log') || '[]'); } catch (e) {} L.push({ t: Date.now(), r: String(JSON.stringify(j.r || {})).slice(0, 3000) }); pr.setProperty('diag_log', JSON.stringify(L.slice(-30))); return JSON.stringify({ ok: true }); }
