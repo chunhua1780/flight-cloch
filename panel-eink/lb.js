@@ -9,16 +9,17 @@ function asyncGeneratorStep(n, t, e, r, o, a, c) { try { var i = n[a](c), u = i.
 function _asyncToGenerator(n) { return function () { var t = this, e = arguments; return new Promise(function (r, o) { var a = n.apply(t, e); function _next(n) { asyncGeneratorStep(a, r, o, _next, _throw, "next", n); } function _throw(n) { asyncGeneratorStep(a, r, o, _next, _throw, "throw", n); } _next(void 0); }); }; }
 var LBK = [];
 try {
-  LBK = JSON.parse(ls('lb') || '[]');
+  LBK = JSON.parse(localStorage.getItem('pnl.lb') || '[]');
 } catch (e) {}
 var LBQ = {};
 try {
-  LBQ = JSON.parse(ls('lbq') || '{}');
+  LBQ = JSON.parse(localStorage.getItem('pnl.lbq') || '{}');
 } catch (e) {}
 var lbSave = function lbSave() {
   ls('lb', JSON.stringify(LBK));
   ls('lbq', JSON.stringify(LBQ));
 };
+var LBM = new Date().toISOString().slice(0, 7);
 var lbMsg = '',
   LBV = function () {
     try {
@@ -384,13 +385,30 @@ var lbD = function lbD(t) {
     return z2(d.getUTCDate()) + '/' + z2(d.getUTCMonth() + 1) + '/' + String(d.getUTCFullYear()).slice(2);
   };
 var LBF = ['block', 'air', 'pic', 'cop', 'night', 'ifr', 'toD', 'toNn', 'ldD', 'ldNn'];
-function lbTable(S) {
-  var R = LBK.slice().sort(function (a, b) {
-    return (a.offB || a.date) - (b.offB || b.date);
-  }).map(function (e) {
-    return [e, lbCalc(e, S)];
-  });
-  if (!R.length) return '<div class="ok">' + XS('还没有记录', 'No records') + '</div>';
+function lbTable(S, mon) {
+  var tm = function tm(e) {
+      return e.offB || e.date;
+    },
+    inM = function inM(e) {
+      return lbD(tm(e)).slice(0, 7) === mon;
+    };
+  var ALL = LBK.slice().sort(function (a, b) {
+      return tm(a) - tm(b);
+    }),
+    R = (mon ? ALL.filter(inM) : ALL).map(function (e) {
+      return [e, lbCalc(e, S)];
+    });
+  var P = mon ? ALL.filter(function (e) {
+      return lbD(tm(e)).slice(0, 7) < mon;
+    }).map(function (e) {
+      return lbCalc(e, S);
+    }) : [],
+    prev = function prev(k) {
+      return P.reduce(function (q, r) {
+        return q + (r[k] || 0);
+      }, 0);
+    };
+  if (!R.length) return '<div class="ok">' + (mon ? XS(mon + ' 没有记录', 'No records in ' + mon) : XS('还没有记录', 'No records')) + '</div>';
   var tot = function tot(k) {
       return R.reduce(function (s, x) {
         return s + (x[1][k] || 0);
@@ -420,9 +438,13 @@ function lbTable(S) {
     var _fr = function _fr(lab, g, c) {
       return '<tr class="' + c + '"><td colspan="10">' + lab + '</td><td class="b">' + lbH(g('block')) + '</td><td>' + lbH(g('air')) + '</td><td>' + lbH(g('pic')) + '</td><td>' + lbH(g('cop')) + '</td><td>' + lbH(g('night')) + '</td><td>' + lbH(g('ifr')) + '</td><td>' + g('toD') + '</td><td>' + g('toNn') + '</td><td>' + g('ldD') + '</td><td>' + g('ldNn') + '</td><td></td></tr>';
     };
-    return '<div class="lbh">飞行经历记录本</div><div class="tm">驾驶员：' + esc(S.name || '—') + ' · 执照号：' + esc(S.lic || '—') + ' · UTC · 夜间：' + (lbThr(S) < -3 ? '昏影终至晨光始' : '日落至日出') + '</div><div class="lbw"><table class="lbx">' + _H + _B + _fr('本册合计（' + R.length + ' 段）', tot, 'tot') + (hasBf ? _fr('以前累计（承前）', bf, 'bf') + _fr('总计', function (k) {
+    return '<div class="lbh">飞行经历记录本</div><div class="tm">驾驶员：' + esc(S.name || '—') + ' · 执照号：' + esc(S.lic || '—') + ' · UTC · 夜间：' + (lbThr(S) < -3 ? '昏影终至晨光始' : '日落至日出') + '</div><div class="lbw"><table class="lbx">' + _H + _B + (mon ? _fr(mon + ' 本月合计（' + R.length + ' 段）', tot, 'tot') + _fr('以前累计（承前）', function (k) {
+      return bf(k) + prev(k);
+    }, 'bf') + _fr('总计', function (k) {
+      return tot(k) + bf(k) + prev(k);
+    }, 'tot') : _fr('本册合计（' + R.length + ' 段）', tot, 'tot') + (hasBf ? _fr('以前累计（承前）', bf, 'bf') + _fr('总计', function (k) {
       return tot(k) + bf(k);
-    }, 'tot') : '') + '</table></div>';
+    }, 'tot') : '')) + '</table></div>';
   }
   var H = '<tr><th rowspan="2">DATE</th><th colspan="2">DEPARTURE</th><th colspan="2">ARRIVAL</th><th colspan="2">AIRCRAFT</th><th rowspan="2">MULTI-PILOT</th><th rowspan="2">TOTAL TIME</th><th rowspan="2">NAME PIC</th><th colspan="2">LANDINGS</th><th colspan="2">CONDITION</th><th colspan="2">FUNCTION</th><th rowspan="2">REMARKS</th></tr>' + '<tr><th>PLACE</th><th>TIME</th><th>PLACE</th><th>TIME</th><th>MODEL</th><th>REG</th><th>DAY</th><th>NIGHT</th><th>NIGHT</th><th>IFR</th><th>PIC</th><th>CO-PILOT</th></tr>';
   var B = R.map(function (_ref2) {
@@ -433,9 +455,13 @@ function lbTable(S) {
   var fr = function fr(lab, g, c) {
     return '<tr class="' + c + '"><td colspan="7">' + lab + '</td><td>' + lbH(g('block')) + '</td><td class="b">' + lbH(g('block')) + '</td><td></td><td>' + g('ldD') + '</td><td>' + g('ldNn') + '</td><td>' + lbH(g('night')) + '</td><td>' + lbH(g('ifr')) + '</td><td>' + lbH(g('pic')) + '</td><td>' + lbH(g('cop')) + '</td><td></td></tr>';
   };
-  return '<div class="lbh">PILOT LOGBOOK</div><div class="tm">' + esc(S.name || '—') + ' · ' + esc(S.lic || '') + ' · UTC · night: ' + (lbThr(S) < -3 ? 'civil twilight' : 'sunset–sunrise') + '</div><div class="lbw"><table class="lbx">' + H + B + fr('TOTAL THIS BOOK (' + R.length + ')', tot, 'tot') + (hasBf ? fr('TOTAL FROM PREVIOUS PAGES', bf, 'bf') + fr('TOTAL TIME', function (k) {
+  return '<div class="lbh">PILOT LOGBOOK</div><div class="tm">' + esc(S.name || '—') + ' · ' + esc(S.lic || '') + ' · UTC · night: ' + (lbThr(S) < -3 ? 'civil twilight' : 'sunset–sunrise') + '</div><div class="lbw"><table class="lbx">' + H + B + (mon ? fr('TOTAL ' + mon + ' (' + R.length + ')', tot, 'tot') + fr('TOTAL FROM PREVIOUS PAGES', function (k) {
+    return bf(k) + prev(k);
+  }, 'bf') + fr('TOTAL TIME', function (k) {
+    return tot(k) + bf(k) + prev(k);
+  }, 'tot') : fr('TOTAL THIS BOOK (' + R.length + ')', tot, 'tot') + (hasBf ? fr('TOTAL FROM PREVIOUS PAGES', bf, 'bf') + fr('TOTAL TIME', function (k) {
     return tot(k) + bf(k);
-  }, 'tot') : '') + '</table></div>';
+  }, 'tot') : '')) + '</table></div>';
 }
 function openLog() {
   return _openLog.apply(this, arguments);
@@ -455,7 +481,7 @@ function _openLog() {
               have = L && !L.noOfp && LBK.some(function (x) {
                 return x.k === String(L.k).replace(/[^\w.-]/g, '');
               });
-            sh.innerHTML = '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:17px">📒 ' + XS('飞行记录本', 'Logbook') + '</b><span style="flex:1"></span>' + '<span class="btn sg' + (S.fmt === 'caac' ? ' on' : '') + '" data-fmt="caac">中国民航</span><span class="btn sg' + (S.fmt !== 'caac' ? ' on' : '') + '" data-fmt="jepp">Jeppesen</span><span class="btn" id="lb-a">📡 ADS-B</span><span class="btn" id="lb-x">✕</span></div>' + '<div class="ok">' + esc(lbMsg) + (Object.keys(LBQ).length ? ' · ' + Object.keys(LBQ).length + XS(' 条改动等有网同步', ' change(s) waiting') : '') + '</div>' + (L && !L.noOfp && !have ? '<span class="btn" id="lb-add">＋ ' + XS('记下这班 ', 'Log this flight ') + esc(L.no) + ' ' + esc(L.ai) + '→' + esc(L.bi) + '</span>' : '') + '<div style="display:flex;gap:6px;margin:6px 0"><span class="btn sg' + (LBV !== 'tab' ? ' on' : '') + '" data-lbv="sum">📊 ' + XS('最近 + 统计', 'Recent + stats') + '</span><span class="btn sg' + (LBV === 'tab' ? ' on' : '') + '" data-lbv="tab">📒 ' + XS('完整记录本', 'Full logbook') + '</span></div>' + (LBV !== 'tab' ? LBSTATS.html(LBK, {
+            sh.innerHTML = '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:17px">📒 ' + XS('飞行记录本', 'Logbook') + '</b><span style="flex:1"></span>' + '<span class="btn sg' + (S.fmt === 'caac' ? ' on' : '') + '" data-fmt="caac">中国民航</span><span class="btn sg' + (S.fmt !== 'caac' ? ' on' : '') + '" data-fmt="jepp">Jeppesen</span><span class="btn" id="lb-a">📡 ADS-B</span><span class="btn" id="lb-x">✕</span></div>' + '<div class="ok">' + esc(lbMsg) + (Object.keys(LBQ).length ? ' · ' + Object.keys(LBQ).length + XS(' 条改动等有网同步', ' change(s) waiting') : '') + '</div>' + (L && !L.noOfp && !have ? '<span class="btn" id="lb-add">＋ ' + XS('记下这班 ', 'Log this flight ') + esc(L.no) + ' ' + esc(L.ai) + '→' + esc(L.bi) + '</span>' : '') + '<div style="display:flex;gap:6px;margin:6px 0"><span class="btn sg' + (LBV !== 'tab' ? ' on' : '') + '" data-lbv="sum">📊 ' + XS('最近 + 统计', 'Recent + stats') + '</span><span class="btn sg' + (LBV === 'tab' ? ' on' : '') + '" data-lbv="tab">📒 ' + XS('完整记录本', 'Full logbook') + '</span><span class="btn sg' + (LBV === 'mon' ? ' on' : '') + '" data-lbv="mon">🗓 ' + XS('简短记录本（按月）', 'Short logbook (month)') + '</span></div>' + (LBV === 'mon' ? '<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><span class="btn" data-lbm="-1">◀</span><b style="font-size:20px">' + LBM + '</b><span class="btn" data-lbm="1">▶</span></div>' : '') + (LBV === 'mon' ? lbTable(S, LBM) : LBV !== 'tab' ? LBSTATS.html(LBK, {
               roster: function () {
                 try {
                   return JSON.parse(ls('roster') || '[]');
@@ -508,6 +534,16 @@ function _openLog() {
                 }
               }, _callee4);
             }));
+            sh.querySelectorAll('[data-lbm]').forEach(function (b) {
+              return b.onclick = function () {
+                var _LBM$split$map = LBM.split('-').map(Number),
+                  y = _LBM$split$map[0],
+                  m = _LBM$split$map[1],
+                  d = new Date(Date.UTC(y, m - 1 + +b.dataset.lbm, 1));
+                LBM = d.toISOString().slice(0, 7);
+                _paint();
+              };
+            });
             sh.querySelectorAll('[data-lbv]').forEach(function (b) {
               return b.onclick = function () {
                 LBV = b.dataset.lbv;

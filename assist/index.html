@@ -441,6 +441,7 @@ div.en,.wl .en{display:block;margin-left:0}
   .cat{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 .nsum{font-weight:800;margin-bottom:3px}
+.lbtn{display:inline-block;border:2px solid currentColor;border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:700}.lbtn.on{background:var(--gold,#c9a227);color:#000}
 </style>
 </head>
 <body>
@@ -1682,7 +1683,7 @@ function setFix(fx) {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v110';
+const APPV = 'v111';
 const DEF_CLOCK = 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';
 const clockUrl = () => lsGet('clock') || DEF_CLOCK;
 // 简报包 PDF：手机 Panel（或这里）生成后存在云端；这里下载打开（存一份在本机，离线也能打开）
