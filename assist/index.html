@@ -270,7 +270,17 @@ div.en,.wl .en{display:block;margin-left:0}
 #dec.open{display:flex}
 #dec .bar{display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top)) 12px 8px;background:var(--top);border-bottom:1px solid var(--line)}
 #dec-q{width:150px;background:var(--input);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:14px;text-transform:uppercase}
-#dec-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:18px 10px 48vh;background:#5b6474}
+#dec-main{flex:1;display:flex;min-height:0}
+#dec-nav{width:190px;flex:none;overflow:auto;background:var(--card);border-right:1px solid var(--line);padding:6px 0}
+#dec-nav .dn{padding:10px 12px;cursor:pointer;border-left:4px solid transparent;font-size:14.5px;line-height:1.25}#dec-nav .dn small{display:block;color:var(--dim);font-size:11.5px}
+#dec-nav .dn.on{background:var(--bg);border-left-color:var(--gold);color:var(--gold)}
+#dec-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px 10px 48vh;background:#5b6474}
+#dec-body .dsum{max-width:760px;margin:0 auto 14px;background:var(--card);color:var(--text);border-radius:12px;padding:12px 16px;font-size:14.5px;line-height:1.5}
+#dec-body .dsum h3{margin:0 0 8px;font-size:18px;color:var(--gold)}#dec-body .dsum ul{margin:4px 0;padding-left:18px}
+.dtab{width:100%;border-collapse:collapse}.dtab td,.dtab th{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}.dtab td:first-child{color:var(--dim);white-space:nowrap;width:1%}
+.dsub{margin:10px 0 4px;font-weight:700}.dnote{margin-top:8px;color:var(--dim);font-size:12.5px}
+#dec-body .zhp{white-space:normal;font-family:-apple-system,"PingFang SC",sans-serif;font-size:14px;line-height:1.55;color:#0b3d91;background:#eef4ff;border-left:3px solid #2f6fe0;padding:5px 9px;margin:3px 0 10px;border-radius:4px}
+@media (max-width:700px){#dec-nav{width:118px}#dec-nav .dn{padding:8px;font-size:13px}}
 #dec-body .paper{max-width:760px;margin:0 auto;background:#fdfbf4;color:#1a1a1a;box-shadow:0 3px 18px rgba(0,0,0,.35);padding:26px 28px;font-family:"Courier New",ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.5;white-space:pre;overflow-x:auto;border-radius:2px}
 #dec-body .pgbrk{height:0;border-top:2px dashed #b8b2a2;margin:14px -28px;position:relative}
 #dec-body .pgbrk span{position:absolute;right:10px;top:-10px;background:#fdfbf4;color:#8a8576;font-size:10px;padding:0 6px;font-family:-apple-system,sans-serif}
@@ -499,7 +509,7 @@ div.en,.wl .en{display:block;margin-left:0}
 <div id="toast"></div>
 <div id="dec"><div class="bar"><b style="font-size:16px">📄 OFP <span data-i="解读|Decode"></span></b><span style="color:var(--dim);font-size:12px" data-i="点任何字看解释|Tap anything for an explanation"></span><span style="flex:1"></span>
   <input id="dec-q" placeholder="🔍" autocomplete="off"><button class="btn sm" id="dec-x" data-i="关闭|Close"></button></div>
-  <div id="dec-body"></div><div id="dec-pop"></div></div>
+  <div id="dec-main"><div id="dec-nav"></div><div id="dec-body"></div></div><div id="dec-pop"></div></div>
 
 <div id="load">
   <div class="in">
@@ -1697,7 +1707,7 @@ function setFix(fx) {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v112';
+const APPV = 'v113';
 const DEF_CLOCK = 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';
 const clockUrl = () => lsGet('clock') || DEF_CLOCK;
 // 简报包 PDF：手机 Panel（或这里）生成后存在云端；这里下载打开（存一份在本机，离线也能打开）
@@ -1991,9 +2001,77 @@ function buildDL() {
   DL.forEach((l, i) => { const m = /^\s*([A-Z0-9]{1,3}\d{1,5}\/\d{2})\s/.exec(l); if (DSEC[i] === 'notam' && m) cur = m[1]; else if (DSEC[i] === 'notam' && (/^[A-Z]{4}\s*\/[A-Z0-9]{3}\s/.test(l) || /^\+{5,}/.test(l.trim()) || /^-{10,}/.test(l.trim()))) cur = null; DNOT[i] = DSEC[i] === 'notam' ? cur : null; });
   return true;
 }
+// ---------- OFP 解读：按 Lido mBriefing 的 10 个栏目拆开；左边标题栏，右边摘要 + 原文（点任何字看解释，整段自动翻译） ----------
+const DPAGES = [['gen', '航班总览', 'General'], ['fuel', '载重与燃油', 'Fuel'], ['mel', 'MEL / CDL 保留故障', 'MEL/CDL Information'], ['etops', '延程运行 ETOPS', 'Extended OPS - ETOPS'], ['atc', '空管飞行计划', 'ATC'],
+  ['disp', '签派简报', 'Dispatch Info'], ['crew', '机组通告', 'Crew Alert and Bulletin'], ['nav', '航行日志', 'Classic OFP / Navlog'], ['jl', '航程时间与机组', 'Journey Log'], ['wx', '气象、通告与图表', 'WX / NOTAM & Charts'], ['raw', '原文全文', 'Full OFP text']];
+let DPG = lsGet('decpg') || 'gen';
+const NA = () => '<span style="color:var(--dim)">' + tt('无 / 未提供', 'none / not provided') + '</span>';
+const dT = (k, v) => '<tr><td>' + k + '</td><td>' + (v == null || v === '' ? NA() : v) + '</td></tr>';
+const dTab = rows => '<table class="dtab">' + rows.join('') + '</table>';
+const tq = n => n == null ? null : (n / 1000).toFixed(1) + ' t', mq = m => m == null ? '' : ' · ' + dur(m);
+function decFpl() { const a = DL.findIndex(l => /^\(FPL-/.test(l.trim())); if (a < 0) return null; let b = a; while (b < DL.length - 1 && b - a < 40 && !/\)\s*$/.test(DL[b])) b++; return { a, b, t: DL.slice(a, b + 1).map(x => x.trim()).join(' ') }; }
+const EQ = { S: 'VHF/VOR/ILS 标准设备', D: 'DME', E2: 'ACARS FMC 航路点报告', E3: 'ACARS PDC', G: 'GNSS', H: 'HF 无线电', I: '惯导 INS', J1: 'CPDLC ATN VDL2', J3: 'CPDLC FANS VDL A', J4: 'CPDLC FANS VDL2', J5: 'CPDLC FANS 海事卫星', M1: '海事卫星电话', P2: 'CPDLC RCP 240', R: 'PBN 认证', W: 'RVSM', X: 'MNPS', Y: '8.33 kHz', Z: '其他（见 18 项）', L: 'S 模式应答机（含 ADS-B）', B1: 'ADS-B OUT 1090', D1: 'ADS-C FANS 1/A' };
+function decSum(id) {
+  const o = S.ofp, f = o.flight, T = o.times, F = o.fuel || {}, W = o.weights || {}, head = DL.slice(0, 60).join('\n'), g = re => { const m = re.exec(head); return m ? m[1] : null; };
+  const disp = o.dispatch || [];
+  if (id === 'gen') return dTab([dT(tt('航班号 / 呼号', 'Flight / callsign'), esc(f.no) + ' / ' + esc(f.cs || '')), dT(tt('机型 / 注册号', 'Type / reg'), esc(f.type) + ' / ' + esc(f.reg)),
+    dT(tt('起飞', 'Departure'), esc(f.dep) + ' / ' + esc(f.depIata) + (f.depRwy ? ' · RWY ' + esc(f.depRwy) : '') + ' · STD ' + hmZ(T.std)), dT(tt('落地', 'Arrival'), esc(f.arr) + ' / ' + esc(f.arrIata) + (f.arrRwy ? ' · RWY ' + esc(f.arrRwy) : '') + ' · STA ' + hmZ(T.sta)),
+    dT(tt('飞行时间', 'Trip time'), dur(T.trip)), dT(tt('目的地备降', 'Dest alternate'), esc(f.destAltn || '')), dT(tt('OFP 版本', 'OFP number'), g(/OFP:\s*(\d+\/\d+\/\d+)/) || f.ofpn),
+    dT(tt('放行状态', 'Release'), /SIGNATURE:\s*\.{3,}/.test(head) ? tt('计划已发出，机长签字栏未填（电子放行以 EFB 为准）', 'Issued; captain signature blank (see EFB)') : null), dT('WX PROG', g(/WX PROG:\s*([\d -]+?)\s{2}/)), dT('CTOT', (g(/CTOT:\s*(\S+)/) || '').replace(/^\.+$/, '') || null)]);
+  if (id === 'fuel') { const wl = (k, z) => { const w = W[k]; return w ? tq(w[0]) + ' / ' + tt('最大 ', 'max ') + tq(w[1]) + ' · ' + tt('余 ', 'margin ') + '<b class="' + (w[1] - w[0] < 2000 ? 'kr' : (w[1] - w[0]) / w[1] < .04 ? 'ka' : '') + '">' + tq(w[1] - w[0]) + '</b>' : null; };
+    const fr = (k, x, lab) => dT(k, x && x.fuel != null ? '<b>' + tq(x.fuel) + '</b>' + mq(x.time) + (lab ? ' · ' + esc(lab) : '') : null);
+    return dTab([dT('ZFW', wl('ezfw')), dT('TOW', wl('etow')), dT('LW', wl('elwt')), dT(tt('油耗修正（性能系数）', 'Perf factor (CRZ DEG)'), g(/CRZ DEG\s+(\S+)/)), dT('Cost index', g(/CID\s+(\d+)/)), dT('FMC RSV', g(/FMC-RSV\s+(\S+)/)),
+      fr('Trip', F.trip, f.arr), fr('Contingency', F.cont, F.cont && F.cont.label ? F.cont.label + (/^\d+$/.test(F.cont.label) ? ' kg/' + tt('最低', 'min') : '') : ''), fr('Alternate', F.altn, F.altn && F.altn.icao), fr('Final reserve', F.frsv), dT('Additional / ETOPS', g(/ADDNL\s+ETOPS\s+(\d+\s+\d{4})/)),
+      fr('Extra', F.extra, F.extra && F.extra.label), fr('Taxi', F.taxi), fr('T/O fuel', F.tof), fr('Ramp / Block', F.ramp), dT(tt('应急 + 额外', 'Cont + Extra'), F.cont || F.extra ? '<b>' + tq((F.cont ? F.cont.fuel : 0) + (F.extra ? F.extra.fuel : 0)) + '</b>' + mq((F.cont ? F.cont.time || 0 : 0) + (F.extra ? F.extra.time || 0 : 0)) : null),
+      dT(tt('额外油原因', 'Extra fuel reason'), esc([F.reason || ''].concat(disp.filter(x => /FUEL/i.test(x)).slice(0, 2)).filter(Boolean).join(' · '))), dT(tt('带油', 'Tankering'), esc(F.tanker || ''))]); }
+  if (id === 'mel') { const m = disp.filter(x => /\b(MEL|CDL)\b/.test(x)); return m.length ? '<ul>' + m.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><div class="dnote">' + tt('放行条件、性能 / 运行限制以 MEL 原文和技术记录本为准。', 'Dispatch conditions and limits: see the MEL and the tech log.') + '</div>' : NA(); }
+  if (id === 'etops') { const et = disp.find(x => /ETOPS\s+\d+/.test(x)), wp = disp.find(x => /WEATHER-PERMISSIBLE/.test(x)), rows = [];
+    let nm = '';   // 临界燃油表：ETP / EXIT 行 = 名字 EET 纬度 机场 MORA FL 时间 0 需要油 剩余油；下一行 = 1D/1E/2D 经度 另一个机场
+    DL.forEach((l, i) => { if (DSEC[i] !== 'etops') return; const m = /^(ETP\d|ENTRY\d|EXIT\d)?\s+(\d+\.\d{2})\s+([NS]\d{4}\.\d)\s+([A-Z]{4})\s+\d+\s+\d+\s+(\d+\.\d{2})\s+\d+\s+(\d+\.\d)\s+(\d+\.\d)\s*$/.exec(l); if (m && m[1]) nm = m[1]; if (!m) return;
+      const n2 = /^\s*(1D|1E|2D)\s+\.+\s+([EW]\d{5}\.\d)\s+([A-Z]{4})?/.exec(DL[i + 1] || '') || [], mg = m[7] - m[6];
+      rows.push('<tr><td><b>' + (m[1] || nm) + '</b> ' + (n2[1] || '') + '</td><td>' + m[3] + ' ' + (n2[2] || '') + '</td><td>+' + m[2].replace('.', ':') + '</td><td>' + m[4] + (n2[3] ? ' / ' + n2[3] : '') + ' ' + m[5].replace('.', ':') + '</td><td>' + tt('需要 ', 'reqd ') + m[6] + ' t / FOB ' + m[7] + ' t · ' + tt('余 ', 'margin ') + '<b class="' + (mg < 5 ? 'kr' : mg < 15 ? 'ka' : '') + '">' + mg.toFixed(1) + ' t</b></td></tr>'); });
+    return dTab([dT(tt('ETOPS 规则', 'ETOPS rule'), et ? esc(et) : null), dT(tt('ETOPS 备降场', 'ETOPS alternates'), wp ? esc(wp.replace(/.*AIRPORTS\s*/, '')) : null), dT('DP', (o.dp || []).length ? esc(o.dp[0].join(' · ')) : null)])
+      + (rows.length ? '<div class="dsub">' + tt('进入 / 退出 / 等时点（1D 单发释压 · 1E 单发 · 2D 双发释压）', 'Entry / exit / ETP (1D one-engine depress · 1E one-engine · 2D all-engine depress)') + '</div><table class="dtab">' + rows.join('') + '</table>' : ''); }
+  if (id === 'atc') { const P = decFpl(); if (!P) return NA(); const t = P.t, it = (re) => (re.exec(t) || [])[1] || null;
+    const ty = /-([A-Z0-9]{2,4})\/([LMHJ])-([A-Z0-9]+)\/([A-Z0-9]+)/.exec(t), eq = ty ? ty[3].match(/[A-Z]\d?/g) : [], sv = ty ? ty[4].match(/[A-Z]\d?/g) : [];
+    const steps = []; t.replace(/([A-Z0-9]{2,5})\/([NM]\d{3,4})(F\d{3})/g, (m, w, s, fl) => { steps.push(w + ' ' + fl + ' ' + (s[0] === 'M' ? 'M.' + s.slice(2) : +s.slice(1) + ' kt')); });
+    return dTab([dT(tt('呼号', 'Callsign'), it(/\(FPL-([A-Z0-9]+)-/)), dT(tt('机型 / 尾流', 'Type / wake'), ty ? ty[1] + ' / ' + { L: tt('轻', 'Light'), M: tt('中', 'Medium'), H: tt('重', 'Heavy'), J: tt('超重', 'Super') }[ty[2]] : null),
+      dT(tt('机载设备（第 10 项）', 'Equipment (item 10)'), eq.length ? eq.map(c => '<b>' + c + '</b> ' + esc(EQ[c] || '')).join(' · ') : null), dT(tt('监视（应答机 / ADS）', 'Surveillance'), sv.length ? sv.map(c => '<b>' + c + '</b> ' + esc(EQ[c] || '')).join(' · ') : null),
+      dT('PBN', it(/\sPBN\/(\S+)/)), dT('NAV / DAT / SUR', [it(/\sNAV\/(\S+)/), it(/\sDAT\/(\S+)/), it(/\sSUR\/(\S+(?:\s\d+B)?)/)].filter(Boolean).join(' · ')), dT(tt('高度 / 速度阶梯', 'Level / speed steps'), steps.length ? steps.join(' → ') : null),
+      dT(tt('航路备降 / 起飞备降', 'ERA / T/O altn'), [it(/RALT\/([A-Z ]+?)\s+[A-Z]+\//), it(/TALT\/(\S+)/)].filter(Boolean).join(' · ')), dT(tt('各管制区预计时间', 'EET by FIR'), it(/EET\/(.+?)\s+(?:SEL|CODE|PER|RALT)\//)), dT(tt('平均风 / 温度', 'Avg wind / ISA'), esc((T.avgWind || '') + ' · ISA ' + (T.avgIsa || '')))]); }
+  if (id === 'disp') return disp.length || (o.dp || []).length ? '<ul>' + disp.map(x => '<li>' + esc(x.length > 260 ? x.slice(0, 260) + '…' : x) + '</li>').join('') + '</ul><div class="dnote">' + tt('下面是原文，整段中文翻译在每段下面（需要联网翻一次，之后离线可看）。', 'Original text below; Chinese translation under each paragraph.') + '</div>' : NA();
+  if (id === 'crew') { const co = []; DL.forEach(l => { const m = /^\s*(CO\d+\/\d{2})\s+COMPANY NOTAM\s*-?\s*(.*)$/.exec(l); if (m) co.push('<li><b>' + m[1] + '</b> ' + esc(m[2]) + '</li>'); }); const cb = DL.findIndex(l => /CREW\s+BULLETIN/.test(l)), nil = cb >= 0 && /NIL/.test(DL.slice(cb + 1, cb + 4).join(' '));
+    return dTab([dT(tt('公司通告（Crew Alert）', 'Company NOTAMs'), co.length ? '<ul>' + co.join('') + '</ul>' : null), dT(tt('机组通告（Crew Bulletin）', 'Crew bulletin'), cb < 0 ? null : nil ? 'NIL' : tt('有，见下面原文', 'see below'))]); }
+  if (id === 'nav') { const N = o.navlog || [], toc = N.find(w => w.id === 'TOC'), tod = N.find(w => w.id === 'TOD' || w.id === 'T_O_D');
+    return dTab([dT(tt('地面 / 空中距离', 'Ground / air dist'), (T.groundDist || '—') + ' / ' + (T.airDist || '—') + ' NM'), dT(tt('计划高度层', 'Planned levels'), esc(T.plndFl || '')), dT(tt('平均航迹 / 风 / ISA', 'Avg track / wind / ISA'), esc([T.avgTrk, T.avgWind, T.avgIsa].join(' / '))),
+      dT('TOC / TOD', (toc ? 'TOC +' + dur(toc.t) : '') + (tod ? ' · TOD +' + dur(tod.t) : '')), dT(tt('航路点', 'Waypoints'), N.length + tt(' 个', '')), dT(tt('经过管制区', 'FIRs'), (o.firs || []).map(x => esc(x.name || x.code || '')).filter(Boolean).join(' → ')),
+      dT(tt('目的地备降场', 'Dest alternates'), o.alternates.map(a => '<b>' + a.icao + '</b> RWY ' + esc(a.rwy || '') + ' ' + a.dist + 'NM FL' + a.fl + ' ' + dur(a.time) + ' ' + tq(a.fuel)).join('<br>'))]); }
+  if (id === 'jl') { const lb = (() => { try { return JSON.parse(localStorage.getItem('fa.logbook') || '[]').find(e => e.flt === f.no && Math.abs((e.std || 0) - T.std) < 864e5); } catch (e) { return null; } })(), at = t => t ? hmZ(t) : null, ac = k => lb && lb[k] && /^(adsb|man)$/.test((lb.src || {})[k] || '') ? lb[k] : null;   // 只算真的实际时间（ADS-B / 手改），计划估算的不算
+    return '<table class="dtab"><tr><th></th><th>' + tt('计划', 'Plan') + '</th><th>' + tt('实际', 'Actual') + '</th></tr>' + [['OFF Block', T.std, ac('offB')], ['Takeoff', T.std + (T.taxi || 0) * MIN, ac('to') || S.atd], ['Landing', T.sta - 5 * MIN, ac('ldg')], ['ON Block', T.sta, ac('onB')]].map(r => '<tr><td>' + r[0] + '</td><td>' + hmZ(r[1]) + '</td><td>' + (at(r[2]) || NA()) + '</td></tr>').join('')
+      + '<tr><td>' + tt('油耗', 'Fuel burn') + '</td><td>' + tq(F.trip && F.trip.fuel) + '</td><td>' + NA() + '</td></tr><tr><td>' + tt('机组岗位', 'Crew positions') + '</td><td colspan="2">' + NA() + '</td></tr></table><div class="dnote">' + tt('实际时间来自飞行记录本（ADS-B / 手改）。', 'Actual times from the logbook (ADS-B / manual).') + '</div>'; }
+  if (id === 'wx') { const A = o.airports || {}, role = { dep: tt('起飞', 'DEP'), dest: tt('目的地', 'DEST'), destAltn: tt('备降', 'ALTN'), enroute: 'ERA', fuelEnroute: 'ERA' }, ks = Object.keys(A).sort((a, b) => (A[a].roles[0] === 'dep' ? 0 : A[a].roles[0] === 'dest' ? 1 : 2) - (A[b].roles[0] === 'dep' ? 0 : A[b].roles[0] === 'dest' ? 1 : 2)).slice(0, 14);
+    return '<table class="dtab">' + ks.map(k => { const x = A[k]; return '<tr><td><b>' + k + '</b><br><small>' + x.roles.map(r => role[r] || r).join(' ') + '</small></td><td><small>' + esc(x.metar[0] || '') + '</small>' + (x.taf[0] ? '<br><small style="color:var(--dim)">' + esc(x.taf[0].slice(0, 160)) + '…</small>' : '') + '<br>' + ((o.notams[k] || []).length ? 'NOTAM ' + o.notams[k].length + tt(' 条', '') : '') + '</td></tr>'; }).join('') + '</table>'
+      + '<div class="dnote">' + tt('SIGMET：地图上打开「⛈ 航路天气」。高空风温和垂直剖面见下面「航行日志」原文里的风温表。完整 PDF（含图表、附件 Additional Docs）在「📄 载入 OFP」的原文件里。', 'SIGMETs: map ⛈ Route WX. Winds/temps: wind table in the navlog. Full PDF incl. charts and Additional Docs: original file.') + '</div>'; }
+  return '';
+}
+function decIn(id, i) { const s = DSEC[i], l = DL[i] || '', P = decIn.fpl;
+  if (id === 'raw') return true; if (id === 'gen' || id === 'fuel') return s === 'head' && i < 60; if (id === 'atc') return P && i >= P.a && i <= P.b;
+  if (id === 'mel') return s === 'disp' && /\b(MEL|CDL)\b/.test(l); if (id === 'etops') return s === 'etops'; if (id === 'disp') return s === 'disp' && !(P && i >= P.a && i <= P.b);
+  if (id === 'crew') return s === 'conotam' || s === 'crew'; if (id === 'nav') return /^(nav|navalt|altn|winds)$/.test(s); if (id === 'wx') return s === 'wx' || s === 'notam'; return false; }
+function decPage(id) {
+  DPG = id; lsSet('decpg', id); decIn.fpl = decFpl();
+  $('dec-nav').innerHTML = DPAGES.map(p => '<div class="dn' + (p[0] === id ? ' on' : '') + '" data-pg="' + p[0] + '"><b>' + esc(LANG === 'en' ? p[2] : p[1]) + '</b>' + (LANG === 'both' ? '<small>' + esc(p[2]) + '</small>' : '') + '</div>').join('');
+  const pg = DPAGES.find(p => p[0] === id) || DPAGES[0], TRS = /^(disp|conotam|crew|etops)$/;
+  let h = '<div class="dsum"><h3>' + esc(LANG === 'en' ? pg[2] : pg[1] + ' · ' + pg[2]) + '</h3>' + (id === 'raw' ? '' : decSum(id)) + '</div>', body = '', n = 0;
+  DL.forEach((l, i) => { if (!decIn(id, i)) return; const pgb = /^\s*Page\s+(\d+)\s+of\s+(\d+)\s*$/.exec(l); if (pgb) { body += '<div class="pgbrk" data-i="' + i + '"><span>' + pgb[1] + ' / ' + pgb[2] + '</span></div>'; return; }
+    if (/^\s*(?:UAE|EK)\d+\/\d{2}[A-Za-z]{3}\d{2}\/[A-Z]{3}-[A-Z]{3}\s+\S+\s+OFP:/.test(l)) return; n++;
+    body += '<div class="ln' + (/^-{5,}.*(FIR|UIR)|^(Weather|NOTAM|OFP|DEPARTURE AIRPORT|DESTINATION|LIDO-NOTAM|=+$|\*{3})/.test(l.trim()) ? ' sec' : '') + '" data-i="' + i + '">' + (esc(l) || ' ') + '</div>';
+    if (id !== 'raw' && TRS.test(DSEC[i])) { const p = paraOf(i); if (p && p.b === i) { const zh = TRP[hash(p.text)]; body += '<div class="zhp">' + (zh ? esc(zh) : '<i>' + tt('（联网后自动翻译）', '(translated when online)') + '</i>') + '</div>'; } } });
+  $('dec-body').innerHTML = h + (n ? '<div class="paper">' + body + '</div>' : '') ; $('dec-body').scrollTop = 0; $('dec-pop').style.display = 'none';
+}
 function openDec() {
   if (!buildDL()) { toast(th('先载入 OFP（载入后才有原文）', 'Load an OFP first')); return; }
-  $('dec-body').innerHTML = '<div class="paper">' + DL.map((l, i) => { const pg = /^\s*Page\s+(\d+)\s+of\s+(\d+)\s*$/.exec(l); if (pg) return '<div class="pgbrk" data-i="' + i + '"><span>' + pg[1] + ' / ' + pg[2] + '</span></div>'; if (/^\s*(?:UAE|EK)\d+\/\d{2}[A-Za-z]{3}\d{2}\/[A-Z]{3}-[A-Z]{3}\s+\S+\s+OFP:/.test(l)) return ''; return '<div class="ln' + (/^-{5,}.*(FIR|UIR)|^(Weather|NOTAM|OFP|DEPARTURE AIRPORT|DESTINATION|LIDO-NOTAM|=+$|\*{3})/.test(l.trim()) ? ' sec' : '') + '" data-i="' + i + '">' + (esc(l) || ' ') + '</div>'; }).join('') + '</div>';
+  decPage(DPAGES.some(p => p[0] === DPG) ? DPG : 'gen');
   setTimeout(translateParas, 300);
   $('dec').classList.add('open'); $('dec-pop').style.display = 'none';
 }
@@ -2027,7 +2105,7 @@ async function translateParas() {
   try { for (let i = 0; i < todo.length; i += 30) { const part = todo.slice(i, i + 30);
     const r = await fetch(clockUrl() + '?k=' + encodeURIComponent(lsGet('key')), { method: 'POST', body: JSON.stringify({ action: 'translate', texts: part.map(x => x.t), to: 'zh-CN' }) });
     const j = JSON.parse(await r.text()); if (!j.ok) break; j.out.forEach((t, k) => { if (t) TRP[part[k].k] = t; }); lsSet('trp', JSON.stringify(TRP)); } } catch (e) {}
-  trpBusy = false;
+  trpBusy = false; if ($('dec').classList.contains('open')) { const sc = $('dec-body').scrollTop; decPage(DPG); $('dec-body').scrollTop = sc; }
 }
 const markLn = q => { const e = $('dec-body').querySelector('.ln[data-i="' + q + '"]'); if (e) e.classList.add('sel'); };
 // 还没翻成中文：不显示中英混杂的东西，先给英文白话，有网就马上翻
@@ -2042,6 +2120,7 @@ const decCtx = () => ({ nav: S.ofp && S.ofp.navlog, WX, hmZ, ref: S.ofp ? S.ofp.
     for (let q = i; q >= 0 && DNOT[q] === id; q--) markLn(q); for (let q = i + 1; q < DL.length && DNOT[q] === id; q++) markLn(q);
     return { para: true, zh: '<b>通告 ' + id + '</b>（有效：' + dZ(n.from) + ' 到 ' + (n.to ? dZ(n.to) : '另行通知为止') + '）' + (r ? ' <span class="t-' + r[1] + '">' + r[2] + '</span>' : '') + '<br>' + (z.full ? esc(z.s) : untrans(NX.en(n.text))),
       en: '<b>' + id + '</b> (' + dZ(n.from) + ' – ' + (n.to ? dZ(n.to) : 'UFN') + ')' + (r ? ' <span class="t-' + r[1] + '">' + r[3] + '</span>' : '') + '<br>' + esc(NX.en(n.text)) }; } });
+$('dec-nav').onclick = e => { const d = e.target.closest('[data-pg]'); if (d) decPage(d.dataset.pg); };
 $('dec-body').onclick = e => {
   const ln = e.target.closest('.ln'); if (!ln) return;
   const i = +ln.dataset.i;
