@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-11-30a';
+const BACKEND_VER = '2026-11-30b';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -1667,7 +1667,7 @@ function aofpRead_(bytes) {
 }
 
 // ======== 时钟（销售版）发码 ========
-// 激活码表在私有仓库 lic/licences.json：{ "员工号": { "c": "激活码", "ed": "pro|full|lite", "max": 2, "off": 0, "n": "备注" } }
+// 激活码表在私有仓库 lic/licences.json：{ "员工号": { "c": "激活码", "ed": "pro|full|lite", "max": 2, "off": 0, "n": "备注", "exp": "2027-11-30" } }（exp 可省略 = 永久）
 // 绑定的设备记在脚本属性 licdev_员工号；off = 1 停用；把这一项删掉设备也就作废
 function clockApp_(p) {
   const staff = String(p.staff || '').trim().toUpperCase().replace(/\s+/g, ''), code = String(p.code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), dev = String(p.dev || '').slice(0, 64);
@@ -1678,11 +1678,12 @@ function clockApp_(p) {
   const r = L[staff];
   if (!r || String(r.c).toUpperCase().replace(/[^A-Z0-9]/g, '') !== code) { Utilities.sleep(1500); return { ok: false, error: 'wrong staff number or code' }; }
   if (r.off) return { ok: false, error: 'code disabled' };
+  if (r.exp && Date.now() > Date.parse(String(r.exp).slice(0, 10) + 'T23:59:59Z')) return { ok: false, error: 'code expired', exp: r.exp };   // exp = 到期日（试用 / 年费）；没有 exp = 永久
   const pr = PropertiesService.getScriptProperties(), k = 'licdev_' + staff; let D = []; try { D = JSON.parse(pr.getProperty(k) || '[]'); } catch (e) {}
   if (D.indexOf(dev) < 0) { if (D.length >= (r.max || 2)) return { ok: false, error: 'too many devices (max ' + (r.max || 2) + ')' }; D.push(dev); pr.setProperty(k, JSON.stringify(D)); }
-  if (p.check) return { ok: true, ed: r.ed || 'pro' };
+  if (p.check) return { ok: true, ed: r.ed || 'pro', exp: r.exp || '' };
   const html = ghRawText_('clock/app.html'); if (!/<html/i.test(html)) return { ok: false, error: 'app unavailable' };
-  return { ok: true, ed: r.ed || 'pro', html: html };
+  return { ok: true, ed: r.ed || 'pro', exp: r.exp || '', html: html };
 }
 
 // ======== 起降机场：网上的飞行员注意事项（AI 带 Google 搜索整理，存 fidata/apweb/ICAO.json，30 天更新一次） ========
