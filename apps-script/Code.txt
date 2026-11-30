@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-11-30b';
+const BACKEND_VER = '2026-11-30c';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -188,7 +188,8 @@ function doGet(e) {
   // 查后台版本和自动更新情况（不需要口令，不含任何私人资料）
   if (p.action === 'ver') { let u = null; try { u = JSON.parse(PropertiesService.getScriptProperties().getProperty('upd_last') || 'null'); } catch (x) {} let ao = null; try { ao = JSON.parse(PropertiesService.getScriptProperties().getProperty('aofp_last') || 'null'); } catch (x) {} return out_({ ok: true, v: BACKEND_VER, loader: globalThis.__LOADER || 0, lastCheck: globalThis.__LOADER ? null : u, mailOfp: ao }); }
   try {
-    if (p.action === 'clock') return out_(clockApp_(p));   // 时钟代码不放公开网站：验证员工号 + 激活码 + 设备后从私有仓库发出
+    if (p.action === 'clock') return out_(clockApp_(p));
+    if (p.action === 'trial') return out_(clockTrial_(p));   // 网站上自助领 30 天试用码（每个员工号一次）   // 时钟代码不放公开网站：验证员工号 + 激活码 + 设备后从私有仓库发出
     if (p.action === 'sigmet') return out_(sigmet_());   // 全球 SIGMET（雷暴、颠簸、积冰、火山灰）：地图上的航路重要天气
     if (p.action === 'photo') return out_(photo_(p));
     if (p.action === 'ofpcheck') return out_(ofpCheck_());
@@ -1684,6 +1685,34 @@ function clockApp_(p) {
   if (p.check) return { ok: true, ed: r.ed || 'pro', exp: r.exp || '' };
   const html = ghRawText_('clock/app.html'); if (!/<html/i.test(html)) return { ok: false, error: 'app unavailable' };
   return { ok: true, ed: r.ed || 'pro', exp: r.exp || '', html: html };
+}
+
+// ======== 自助试用码：crewdeck.app/trial 填员工号 + 名字 + 邮箱 → 马上发 30 天试用码 ========
+// 每个员工号只能领一次（已有任何码都不再发）；每天最多 TRIAL_MAX_DAY 个（防刷）；新试用写进 flight-box lic/licences.json，并发一封通知给 TRIAL_NOTIFY
+const TRIAL_DAYS = 30, TRIAL_MAX_DAY = 40, TRIAL_NOTIFY = 'b777studio@gmail.com';
+function clockTrial_(p) {
+  const staff = String(p.staff || '').trim().toUpperCase().replace(/\s+/g, ''), name = String(p.name || '').trim().slice(0, 60), email = String(p.email || '').trim().toLowerCase().slice(0, 100);
+  if (!/^[A-Z0-9]{3,12}$/.test(staff)) return { ok: false, error: 'bad staff number' };
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) return { ok: false, error: 'bad email' };
+  if (!name) return { ok: false, error: 'name missing' };
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return { ok: false, error: 'busy, try again' };
+  try {
+    const pr = PropertiesService.getScriptProperties(), today = Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd'), ck = 'trialn_' + today, n = +(pr.getProperty(ck) || 0);
+    if (n >= TRIAL_MAX_DAY) return { ok: false, error: 'too many trials today, try tomorrow' };
+    const g = gh_('get', 'lic/licences.json'); if (!g || g.code !== 200 || !g.j || !g.j.content) return { ok: false, error: 'licence list unavailable' };
+    const L = JSON.parse(Utilities.newBlob(Utilities.base64Decode(g.j.content)).getDataAsString('UTF-8'));
+    if (L[staff]) return { ok: false, error: 'already has a code' };
+    const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 12; i++) c += AB.charAt(Math.floor(Math.random() * AB.length));
+    c = c.replace(/(.{4})(?=.)/g, '$1-');
+    const exp = Utilities.formatDate(new Date(Date.now() + TRIAL_DAYS * 864e5), 'UTC', 'yyyy-MM-dd');
+    L[staff] = { c: c, ed: 'pro', max: 2, off: 0, n: name, e: email, t: today, exp: exp, trial: 1, self: 1 };
+    const put = gh_('put', 'lic/licences.json', { message: 'trial ' + staff, content: Utilities.base64Encode(JSON.stringify(L, null, 1) + '\n', Utilities.Charset.UTF_8), sha: g.j.sha });
+    if (!put || (put.code !== 200 && put.code !== 201)) return { ok: false, error: 'could not save, try again' };
+    pr.setProperty(ck, String(n + 1));
+    CacheService.getScriptCache().remove('lic');   // 马上能用，不等 5 分钟缓存
+    try { GmailApp.sendEmail(TRIAL_NOTIFY, 'CrewDeck: new free trial ' + staff, 'Staff number: ' + staff + '\nName: ' + name + '\nEmail: ' + email + '\nCode: ' + c + '\nExpires: ' + exp + '\n'); } catch (e) {}
+    return { ok: true, staff: staff, code: c, exp: exp };
+  } finally { lock.releaseLock(); }
 }
 
 // ======== 起降机场：网上的飞行员注意事项（AI 带 Google 搜索整理，存 fidata/apweb/ICAO.json，30 天更新一次） ========
