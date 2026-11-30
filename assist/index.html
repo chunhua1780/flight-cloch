@@ -268,6 +268,8 @@ div.en,.wl .en{display:block;margin-left:0}
 /* OFP 解读 */
 #dec{position:fixed;inset:0;z-index:3400;background:var(--bg);display:none;flex-direction:column}
 #dec.open{display:flex}
+#nx-wps{display:flex;gap:4px;overflow-x:auto;padding:6px 0;-webkit-overflow-scrolling:touch}#nx-wps span{flex:none;padding:5px 8px;border:1.5px solid var(--line);border-radius:7px;font-weight:700;font-size:13px;cursor:pointer}#nx-wps span.on{background:var(--gold);color:#000;border-color:var(--gold)}
+.nx-wb{display:inline-block;margin-left:6px;padding:1px 7px;border:1px solid var(--line);border-radius:6px;font-size:12px;cursor:pointer;color:var(--blue)}
 .nx-pos{background:var(--card);border:2px solid var(--gold);border-radius:10px;padding:8px 10px;margin:6px 0 8px;font-size:14px}
 html.pro #b-iv{display:none!important}
 #dec .bar{display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top)) 12px 8px;background:var(--top);border-bottom:1px solid var(--line)}
@@ -1710,7 +1712,7 @@ function setFix(fx) {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v116';
+const APPV = 'v117';
 // 产品版（卖给别的飞行员）：用他自己的后台；面试题库等只给我自己的功能隐藏
 const PRO = window.__ED === 'pro' || lsGet('ed') === 'pro'; if (PRO) document.documentElement.classList.add('pro');
 const DEF_CLOCK = PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';

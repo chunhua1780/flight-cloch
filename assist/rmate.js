@@ -4,6 +4,7 @@
   'use strict';
   const T = (zh, en) => typeof tt === 'function' ? tt(zh, en) : zh;
   const KEY = 'fa.nnc';
+  const EXW = {};   // 点了「天气」才展开解读
   let st = load(); if (!st.can) st.can = { A: {}, B: {} };
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || fresh(); } catch (e) { return fresh(); } }
   function fresh() { return { t0: null, done: {}, skip: {}, ti: null, opt: null, apt: null, planB: null, can: { A: {}, B: {} } }; }
@@ -83,7 +84,7 @@
     const eta = t0 + x.mins * MIN, a = assess(x.c, eta), cat = x.c.ek ? catAt(x.c.ek, eta) : null;
     const dot = { green: '#3fcf7f', amber: '#f3b13c', red: '#ff5d55' }[a.rate] || '#8d9ab3', on = st.apt === x.c.icao;
     return '<div class="nx-apt' + (on ? ' on' : '') + '"' + (pickable ? ' onclick="RMATE.apt(\'' + x.c.icao + '\')"' : '') + '><span class="nx-dot" style="background:' + dot + '"></span><b>' + x.c.icao + '</b> ' + esc(x.c.iata || '') + (cat ? ' <span class="nx-cat">' + cat + '</span>' : '') +
-      '<span class="nx-d">' + Math.round(x.d) + ' nm · ' + Math.round(x.mins) + ' min</span>' + (on ? ' ✓' : '') + '<div class="nx-w">' + wxHtml(a, eta) + '</div></div>';
+      '<span class="nx-d">' + Math.round(x.d) + ' nm · ' + Math.round(x.mins) + ' min</span>' + (on ? ' ✓' : '') + ' <span class="nx-wb" onclick="event.stopPropagation();RMATE.wx(\'' + x.c.icao + '\')">' + (EXW[x.c.icao] ? '▴' : '🌦 ' + T('天气', 'WX')) + '</span>' + (EXW[x.c.icao] ? '<div class="nx-w">' + wxHtml(a, eta) + '</div>' : '') + '</div>';
   }
 
   // ---------- 画面 ----------
@@ -143,11 +144,14 @@
     FLOW.forEach(g => {
       const its = g.items.filter(visible), gd = groupDone(g.g), active = nx && nx.g === g.g;
       h += '<div class="nx-g' + (gd ? ' done' : '') + (active ? ' act' : '') + (g.key ? ' key' : '') + '"><div class="nx-gh"><span class="nx-L">' + g.g + '</span><b>' + T(g.zh, g.en) + '</b>' + (gd ? ' <span class="nx-ok">✓</span>' : '') + '</div>';
-      if (g.g === 'E' && typeof S !== 'undefined' && S.ofp) {   // 模拟机：飞到哪里不知道 → 拖到所在的航路点，机场、天气、距离都按这个位置和计划时间重新算
-        const trip = S.ofp.times.trip || 0, el = Math.round(S.elView != null && S.drag != null ? S.drag : (S.elView || 0)), wp = (S.ofp.navlog || []).filter(w => w.t <= el).slice(-1)[0], nw = (S.ofp.navlog || []).find(w => w.t > el);
-        h += '<div class="nx-pos"><div>📍 <b>' + T('我们在哪里', 'Where are we') + '</b> <span class="ldim">' + T('（模拟机 / 假设）拖动选航路点', '(sim / what-if) drag to a waypoint') + '</span></div>'
-          + '<input type="range" min="0" max="' + trip + '" step="1" value="' + Math.max(0, Math.min(trip, el)) + '" oninput="RMATE.pos(this.value, 1)" onchange="RMATE.pos(this.value)" style="width:100%">'
-          + '<div><b>' + (wp ? esc(wp.id) : '—') + (nw ? ' → ' + esc(nw.id) : '') + '</b> · +' + Math.floor(el / 60) + ':' + z2(el % 60) + ' · ' + (S.tview ? hm(S.tview) : '') + (S.simHold ? ' <span class="nx-ch"><span onclick="RMATE.pos(null)">' + T('回到实际位置', 'Back to actual') + '</span></span>' : '') + '</div></div>';
+      if (g.g === 'E' && typeof S !== 'undefined' && S.ofp) {   // 模拟机：按航路点一个一个拖；+ 海里 = 离这个点还有多远，− = 已经过了多远
+        const N = wpts(), k = Math.max(0, Math.min(N.length - 1, st.pw == null ? curWp() : st.pw)), w = N[k], off = st.po || 0;
+        h += '<div class="nx-pos"><div>📍 <b>' + T('我们在哪里', 'Where are we') + '</b> <span class="ldim">' + T('点航路点 · +海里 = 还没到 · −海里 = 已经过了', 'tap a waypoint · + nm = before it · − nm = past it') + '</span></div>'
+          + '<div class="nx-wps" id="nx-wps">' + N.map((x, i) => '<span class="' + (i === k ? 'on' : '') + '" onclick="RMATE.wp(' + i + ')">' + esc(x.id) + '</span>').join('') + '</div>'
+          + '<div class="nx-ch" style="margin-top:6px"><span onclick="RMATE.wp(' + (k - 1) + ')">◀</span><b style="font-size:19px;padding:0 8px">' + (w ? esc(w.id) : '—') + ' ' + (off > 0 ? '+' : '') + off + ' nm</b><span onclick="RMATE.wp(' + (k + 1) + ')">▶</span>'
+          + [-50, -10, 10, 50].map(d => '<span onclick="RMATE.off(' + d + ')">' + (d > 0 ? '+' : '') + d + '</span>').join('') + '<span onclick="RMATE.off(0, 1)">0</span>'
+          + (S.simHold ? '<span onclick="RMATE.pos(null)">' + T('回到实际', 'Actual') + '</span>' : '') + '</div>'
+          + '<div class="ldim">' + (off > 0 ? T('离 ' + w.id + ' 还有 ' + off + ' 海里', off + ' nm before ' + w.id) : off < 0 ? T('已过 ' + w.id + ' ' + (-off) + ' 海里', (-off) + ' nm past ' + w.id) : T('正在 ' + (w ? w.id : ''), 'over ' + (w ? w.id : ''))) + ' · ' + (S.tview ? hm(S.tview) : '') + '</div></div>';
       }
       if (gd && !active && !g.key && g.g !== 'N') { h += '</div>'; return; }   // 做完的段落收起来（E 和正常程序一直展开）
       its.forEach(it => {
@@ -165,7 +169,7 @@
           const opts = (A.all || []).filter(x => x.c.icao !== prim.c.icao).slice(0, 8);
           const info = (x, r) => { if (!x) return ''; const eta = A.t0 + x.mins * MIN, a = assess(x.c, eta);
             if (r === 'fuel') return Math.round(x.d) + ' nm · ' + Math.round(x.mins) + ' min';
-            if (r === 'wx') return '<span style="color:' + ({ green: 'var(--green)', amber: 'var(--amber)', red: 'var(--red)' }[a.rate] || 'var(--dim)') + '">●</span> ' + wxHtml(a, eta);
+            if (r === 'wx') return '<span style="color:' + ({ green: 'var(--green)', amber: 'var(--amber)', red: 'var(--red)' }[a.rate] || 'var(--dim)') + '">●</span> <span class="nx-wb" onclick="event.stopPropagation();RMATE.wx(\'' + x.c.icao + '\')">' + (EXW[x.c.icao] ? '▴' : T('解读', 'decode')) + '</span>' + (EXW[x.c.icao] ? '<div>' + wxHtml(a, eta) + '</div>' : '');
             if (r === 'stop' && a.rw && a.rw.pick) return T('跑道 ', 'RWY ') + esc(a.rw.pick.id);
             return ''; };
           const cell = (side, x, r) => { const v = st.can[side][r]; return '<td class="nx-c ' + (v || '') + '"' + (x ? ' onclick="RMATE.cell(\'' + side + '\',\'' + r + '\')"' : '') + '><span class="nx-cv">' + (v === 'ok' ? '✓' : v === 'no' ? '✗' : '') + '</span><div class="nx-ci">' + info(x, r) + '</div></td>'; };
@@ -196,11 +200,19 @@
   setInterval(tickEl, 15000);
   const start = () => { if (!st.t0) st.t0 = Date.now(); };
   let posT = 0;
+  // 航路点（有累计距离的）；按距离换算成起飞后几分钟
+  const wpts = () => ((S.ofp && S.ofp.navlog) || []).filter(w => w.dist != null && !/^(TOC|TOD|T_O_D|ETP|ENTRY|EXIT)/.test(w.id));
+  const curWp = () => { const N = wpts(), el = S.drag != null ? S.drag : (S.elView || 0); let k = 0; N.forEach((w, i) => { if (w.t <= el) k = i; }); return k; };
+  function elAt(D) { const A = ((S.ofp && S.ofp.navlog) || []).filter(w => w.dist != null); if (!A.length) return 0; if (D <= A[0].dist) return A[0].t;
+    for (let i = 1; i < A.length; i++) if (D <= A[i].dist) { const a = A[i - 1], b = A[i], f = b.dist > a.dist ? (D - a.dist) / (b.dist - a.dist) : 0; return a.t + f * (b.t - a.t); } return A[A.length - 1].t; }
+  function goWp() { const N = wpts(), w = N[st.pw]; if (!w) return; pos(Math.max(0, Math.round(elAt(w.dist - (st.po || 0))))); }
+  function wp(i) { const N = wpts(); st.pw = Math.max(0, Math.min(N.length - 1, i)); save(); goWp(); setTimeout(() => { const e = document.querySelector('#nx-wps .on'); if (e) e.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 30); }
+  function off(d, reset) { st.po = reset ? 0 : (st.po || 0) + d; if (st.pw == null) st.pw = curWp(); save(); goWp(); }
   function pos(v, live) { if (typeof S === 'undefined' || !S.ofp) return;
     if (v === null) { S.simHold = false; if (typeof endPreview === 'function') endPreview(); render(); return; }
     S.drag = +v; S.dragAt = Date.now(); S.simHold = true; S.follow = false; S.dragging = !!live;
     if (live && Date.now() - posT < 300) return; posT = Date.now(); try { tick(); } catch (e) {} render(); }
-  window.RMATE = { pos,
+  window.RMATE = { pos, wp, off, wx: i => { EXW[i] = !EXW[i]; render(); },
     open() { start(); save(); render(); document.getElementById('nnc').classList.add('open'); },
     close() { document.getElementById('nnc').classList.remove('open'); },
     reset() { if (!confirm(T('清空这次的处置记录，重新开始？', 'Clear and start over?'))) return; st = fresh(); start(); save(); render(); document.getElementById('nnc-pg').scrollTop = 0; },
