@@ -223,8 +223,8 @@ html.eink #apn{border-color:#000}html.eink #apn .ah{color:#000}
 /* 起飞前：大卡片（OFP 编号 + 跑道 + 离场程序）、航班号下面红色起飞倒计时 */
 #arrc{display:none;background:#fff;border:3px solid #000;border-radius:12px;padding:6px 14px 8px;box-shadow:0 4px 14px rgba(0,0,0,.25);text-align:center}#arrc .h{font-size:13px;font-weight:900;color:#444}#arrc .rw{font-size:44px;font-weight:900;line-height:1}#arrc .rw small{font-size:16px;color:#444;margin-right:6px}#arrc .st{font-size:30px;font-weight:900;color:#1c5fc4;margin-top:2px}#arrc .btn{margin-top:6px}
 /* 正在飞向的航路点（航班号下面那一行 / 旁边列表）：白底黑字，外面绿框闪烁 */
-.wp.nx .bx,#wps .wp.nx .bx{background:#fff!important;color:#000!important;border:4px solid #00c853!important;animation:nxbx 1s steps(1) infinite}.wp.nx .bx *{color:#000!important}@keyframes nxbx{50%{border-color:#fff}}
-#nxring{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:5px solid #00c853;border-radius:50%;box-sizing:border-box;pointer-events:none;z-index:4;animation:nxb 1s steps(1) infinite}@keyframes nxb{50%{opacity:0}}
+.wp.nx .bx,#wps .wp.nx .bx{background:#fff!important;color:#000!important;border:4px solid #00c853!important;animation:nxbx 1s steps(1) 10}.wp.nx .bx *{color:#000!important}@keyframes nxbx{50%{border-color:#fff}}
+#nxring{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:5px solid #00c853;border-radius:50%;box-sizing:border-box;pointer-events:none;z-index:4;animation:nxb 1s steps(1) 10}@keyframes nxb{50%{opacity:0}}
 #depc{display:none;background:#fff;border:3px solid #000;border-radius:12px;padding:4px 12px 6px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #depc .on{font-size:12px;font-weight:900;color:#444;letter-spacing:.06em}#depc .on b{display:block;font-size:52px;line-height:.95;color:#000;letter-spacing:-.02em}
 #depc .rw{font-size:22px;font-weight:900;line-height:1.15;margin-top:3px}#depc .rw small{font-size:13px;color:#444;margin-right:4px}#depc .sd{font-size:20px;font-weight:900;color:#1c5fc4}#depc .cd{font-size:30px;font-weight:900;color:var(--red);font-variant-numeric:tabular-nums;line-height:1.05;margin-top:4px}#depc .cd small{display:block;font-size:12px}#depc .pc{font-size:22px;font-weight:900;margin-top:4px;border-top:2px solid #000;padding-top:3px}#depc .pc small{font-size:13px;color:#444;margin-right:5px}#depc .pc i{font-size:15px;font-style:normal;color:#666}
@@ -422,7 +422,7 @@ const MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SE
 let busy = false, BAD = [];
 // 版本：网页版本（自动更新）+ App 版本
 const VER = () => { let w = '', a = ''; try { w = window.AndroidPanel && AndroidPanel.webVer ? AndroidPanel.webVer() : ''; a = window.AndroidPanel && AndroidPanel.version ? AndroidPanel.version() : ''; } catch (e) {} return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : ''); };
-const PAGEV = '202611300211';
+const PAGEV = '202611300249';
 async function update(quiet) {
   if (busy) return; if (!navigator.onLine) { MSG = '📵 ' + X('离线', 'Offline'); draw(); return; }
   if (!ls('key') && !GH().tok) { openSet(); return; }
@@ -711,7 +711,8 @@ function drawMap(L, el, ph, S, hot) {
     else if (!lastLab || Math.hypot(q[0] - lastLab[0], q[1] - lastLab[1]) > 46 || i === N.length - 1) { g.fillStyle = LT ? 'rgba(255,255,255,.8)' : '#fff'; g.fillRect(q[0] + 5, q[1] - 16, g.measureText(w[0]).width + 4, 16); if (!LT) { g.strokeStyle = fw ? MC.ho : '#000'; g.lineWidth = 1; g.strokeRect(q[0] + 5, q[1] - 16, g.measureText(w[0]).width + 4, 16); } g.fillStyle = fw ? (LT ? '#c25a00' : '#000') : '#000'; g.fillText(w[0], q[0] + 7, q[1] - 4); lastLab = q; } });
   // 下一个航路点：闪烁的绿圈（一层小元素，只有它在闪，不用整张地图重画）
   { let r = $('nxring'); if (!r) { r = document.createElement('div'); r.id = 'nxring'; cv.parentNode.appendChild(r); }
-    if (nxq && nxq[0] > -20 && nxq[0] < W + 20 && nxq[1] > -20 && nxq[1] < H + 20) { r.style.left = (cv.offsetLeft + nxq[0]) + 'px'; r.style.top = (cv.offsetTop + nxq[1]) + 'px'; r.style.display = 'block'; } else r.style.display = 'none'; }
+    if (nxq && nxq[0] > -20 && nxq[0] < W + 20 && nxq[1] > -20 && nxq[1] < H + 20) { if (r.dataset.w !== (nxt && nxt[0])) { r.dataset.w = nxt && nxt[0]; r.style.animation = 'none'; void r.offsetWidth; r.style.animation = ''; }   // 换了下一个点：再闪 10 秒，之后不闪（墨水屏省电）
+    r.style.left = (cv.offsetLeft + nxq[0]) + 'px'; r.style.top = (cv.offsetTop + nxq[1]) + 'px'; r.style.display = 'block'; } else r.style.display = 'none'; }
   // 飞机
   const ac = xy(P[0], P[1]); let hdg = 0;
   if (S && S.src === 'GPS' && GPS.fix && GPS.fix.trk >= 0 && GPS.fix.gs > 50) hdg = GPS.fix.trk * Math.PI / 180 + rot;

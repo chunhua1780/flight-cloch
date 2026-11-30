@@ -223,8 +223,8 @@ html.eink #apn{border-color:#000}html.eink #apn .ah{color:#000}
 /* 起飞前：大卡片（OFP 编号 + 跑道 + 离场程序）、航班号下面红色起飞倒计时 */
 #arrc{display:none;background:#fff;border:3px solid #000;border-radius:12px;padding:6px 14px 8px;box-shadow:0 4px 14px rgba(0,0,0,.25);text-align:center}#arrc .h{font-size:13px;font-weight:900;color:#444}#arrc .rw{font-size:44px;font-weight:900;line-height:1}#arrc .rw small{font-size:16px;color:#444;margin-right:6px}#arrc .st{font-size:30px;font-weight:900;color:#1c5fc4;margin-top:2px}#arrc .btn{margin-top:6px}
 /* 正在飞向的航路点（航班号下面那一行 / 旁边列表）：白底黑字，外面绿框闪烁 */
-.wp.nx .bx,#wps .wp.nx .bx{background:#fff!important;color:#000!important;border:4px solid #00c853!important;animation:nxbx 1s steps(1) infinite}.wp.nx .bx *{color:#000!important}@keyframes nxbx{50%{border-color:#fff}}
-#nxring{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:5px solid #00c853;border-radius:50%;box-sizing:border-box;pointer-events:none;z-index:4;animation:nxb 1s steps(1) infinite}@keyframes nxb{50%{opacity:0}}
+.wp.nx .bx,#wps .wp.nx .bx{background:#fff!important;color:#000!important;border:4px solid #00c853!important;animation:nxbx 1s steps(1) 10}.wp.nx .bx *{color:#000!important}@keyframes nxbx{50%{border-color:#fff}}
+#nxring{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:5px solid #00c853;border-radius:50%;box-sizing:border-box;pointer-events:none;z-index:4;animation:nxb 1s steps(1) 10}@keyframes nxb{50%{opacity:0}}
 #depc{display:none;background:#fff;border:3px solid #000;border-radius:12px;padding:4px 12px 6px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #depc .on{font-size:12px;font-weight:900;color:#444;letter-spacing:.06em}#depc .on b{display:block;font-size:52px;line-height:.95;color:#000;letter-spacing:-.02em}
 #depc .rw{font-size:22px;font-weight:900;line-height:1.15;margin-top:3px}#depc .rw small{font-size:13px;color:#444;margin-right:4px}#depc .sd{font-size:20px;font-weight:900;color:#1c5fc4}#depc .cd{font-size:30px;font-weight:900;color:var(--red);font-variant-numeric:tabular-nums;line-height:1.05;margin-top:4px}#depc .cd small{display:block;font-size:12px}#depc .pc{font-size:22px;font-weight:900;margin-top:4px;border-top:2px solid #000;padding-top:3px}#depc .pc small{font-size:13px;color:#444;margin-right:5px}#depc .pc i{font-size:15px;font-style:normal;color:#666}
@@ -899,7 +899,7 @@ var VER = function VER() {
   } catch (e) {}
   return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : '');
 };
-var PAGEV = '202611300211';
+var PAGEV = '202611300249';
 function update(_x4) {
   return _update.apply(this, arguments);
 }
@@ -2551,6 +2551,12 @@ function drawMap(L, el, ph, S, hot) {
       cv.parentNode.appendChild(r);
     }
     if (nxq && nxq[0] > -20 && nxq[0] < W + 20 && nxq[1] > -20 && nxq[1] < H + 20) {
+      if (r.dataset.w !== (nxt && nxt[0])) {
+        r.dataset.w = nxt && nxt[0];
+        r.style.animation = 'none';
+        void r.offsetWidth;
+        r.style.animation = '';
+      }
       r.style.left = cv.offsetLeft + nxq[0] + 'px';
       r.style.top = cv.offsetTop + nxq[1] + 'px';
       r.style.display = 'block';
