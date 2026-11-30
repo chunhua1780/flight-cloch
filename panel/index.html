@@ -231,7 +231,7 @@ html.eink #apn{border-color:#000}html.eink #apn .ah{color:#000}
 html.cbold #depc{border-color:#0f2c56}html.eink #depc .sd{color:#000}
 #tocd{display:none;position:absolute;top:8px;right:54px;z-index:6;background:#fff;border:3px solid var(--red);border-radius:12px;padding:3px 10px 4px;font-weight:900;color:var(--red);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.05;box-shadow:0 4px 14px rgba(0,0,0,.2);text-align:right}#tocd{font-size:30px}#tocd small{font-size:12px;margin-right:6px}html.eink #tocd{border-color:#000;color:#000}
 /* 现在的管制区：不要底色，大一号粗字直接写在地图上（白色描边，墨水屏上也看得清） */
-#firl,html.cbold #firl,html.eink #firl{background:none!important;border:0!important;padding:0!important;font-size:19px!important;font-weight:900!important;color:#000!important;letter-spacing:.01em;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,1px 1px 0 #fff,-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff}
+#firl,html.cbold #firl,html.eink #firl{background:#fff!important;border:0!important;padding:1px 7px!important;border-radius:5px;font-size:19px!important;font-weight:900!important;color:#000!important;letter-spacing:.01em;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,1px 1px 0 #fff,-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff}
 /* 字更粗：离远一点也看得见 */
 .wp .m{font-weight:800!important}.wp .m .t{font-weight:900!important}.rt .rc{font-weight:800}.row .v .s{font-weight:800}.si span{font-weight:800}.al .at small,.al .am{font-weight:700}#st{font-weight:800}.ok{font-weight:700}.nt .zh{font-weight:800}#wps .fx{font-weight:900}#altl .ar .d{font-weight:900;color:#000}
 #altl .ah{cursor:grab;touch-action:none}#altl .ah .gr{font-size:14px;opacity:.75}
@@ -422,7 +422,7 @@ const MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SE
 let busy = false, BAD = [];
 // 版本：网页版本（自动更新）+ App 版本
 const VER = () => { let w = '', a = ''; try { w = window.AndroidPanel && AndroidPanel.webVer ? AndroidPanel.webVer() : ''; a = window.AndroidPanel && AndroidPanel.version ? AndroidPanel.version() : ''; } catch (e) {} return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : ''); };
-const PAGEV = '202611300249';
+const PAGEV = '202611300319';
 async function update(quiet) {
   if (busy) return; if (!navigator.onLine) { MSG = '📵 ' + X('离线', 'Offline'); draw(); return; }
   if (!ls('key') && !GH().tok) { openSet(); return; }
@@ -764,7 +764,8 @@ function sbarShow(LS) { if (LS !== undefined) SBLS = LS; const S = SBLS, b = $('
 try { if (navigator.getBattery) navigator.getBattery().then(bt => { const u = () => { BAT = { l: bt.level, c: bt.charging }; sbarShow(); }; u(); bt.addEventListener('levelchange', u); bt.addEventListener('chargingchange', u); }).catch(() => {}); } catch (e) {}
 try { if (!navigator.getBattery && window.AndroidPanel && AndroidPanel.battery) { const u = () => { try { const v = +AndroidPanel.battery(); if (v >= 0) { BAT = { l: v / 100, c: false }; sbarShow(); } } catch (e) {} }; u(); setInterval(u, 60000); } } catch (e) {}
 // ---------- 墨水屏防残影：模拟一次全屏刷新（整屏黑 → 白 → 恢复），墨水屏遇到整屏变化会走全刷，把残影清掉 ----------
-let GHOST = +(ls('ghost') == null ? 10 : ls('ghost')), lastFlash = Date.now();
+if (ls('pwr1') !== '1') { ls('pwr1', '1'); if (ls('ghost') == null || ls('ghost') === '10') ls('ghost', '15'); if (!ls('blp') || ls('blp') === '20') ls('blp', '10'); }   // 省电默认：防残影 15 分钟、夜间背光 10%（只改一次，之后按你自己的设置）
+let GHOST = +(ls('ghost') == null ? 15 : ls('ghost')), lastFlash = Date.now();
 function inkFlash() { const f = $('flash'); if (!f || f.style.display === 'block') return; lastFlash = Date.now();
   f.style.background = '#000'; f.style.display = 'block'; setTimeout(() => { f.style.background = '#fff'; setTimeout(() => { f.style.display = 'none'; }, 220); }, 220); }
 function ghostApply() { document.documentElement.classList.toggle('calm', GHOST > 0); document.querySelectorAll('[data-gh]').forEach(b => b.classList.toggle('on', +b.dataset.gh === GHOST)); }
@@ -1399,7 +1400,7 @@ document.addEventListener('visibilitychange', () => { wake(); permBtn(); lastBL 
 document.addEventListener('click', wake);
 window.addEventListener('online', () => update(true));
 
-applyLang(); draw(); wake(); setInterval(() => { draw(); try { const L = CUR, el = (NOW() - offOf(L)) / MIN; if (L && !DEMO && (L.fi || []).some(f => f[3] - el > 0 && f[3] - el <= 10)) blinkSoon(); } catch (e) {} }, 60000);   // 一分钟更新一次（省电）
+applyLang(); draw(); wake(); let DRN = 0; setInterval(() => { DRN++; try { const L = CUR, e0 = L ? (NOW() - offOf(L)) / MIN : -1; if (L && e0 > 30 && (L.tr || 0) - e0 > 40 && DRN % 2) return; } catch (e) {} draw(); try { const L = CUR, el = (NOW() - offOf(L)) / MIN; if (L && !DEMO && (L.fi || []).some(f => f[3] - el > 0 && f[3] - el <= 10)) blinkSoon(); } catch (e) {} }, 60000);   // 一分钟更新一次；巡航中（起飞 30 分钟后到落地前 40 分钟）两分钟一次（省电）
 setTimeout(() => { if (Date.now() - +(ls('upd') || 0) > 10 * MIN || LEGS.some(l => l.sv !== SV)) update(true); }, 1500);
 setInterval(() => { if (navigator.onLine && Date.now() - +(ls('upd') || 0) > 2 * MIN) update(true); }, 60 * 1000);   // 有网：每 2 分钟看一次云端
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && navigator.onLine && Date.now() - +(ls('upd') || 0) > 30e3) update(true); });   // 一打开就同步
