@@ -1109,7 +1109,7 @@ function snapRoute(ll) {
   }
   return m;
 }
-function endPreview() { S.drag = null; S.dragging = false; S.follow = true; rcOn(true); lastList = 0; S.userScroll = 0; tick(); }
+function endPreview() { S.simHold = false; S.drag = null; S.dragging = false; S.follow = true; rcOn(true); lastList = 0; S.userScroll = 0; tick(); }
 function tick() {
   const t = now();
   $('utc').innerHTML = z2(new Date(t).getUTCHours()) + ':' + z2(new Date(t).getUTCMinutes()) + '<small>UTC</small>';
@@ -1124,7 +1124,7 @@ function tick() {
   const p = posAt(el) || { pos: apPos(o.flight.dep), gs: 0, dist: 0 };
   S.cur = p; scrubBar(el, pv);
   $('prev').style.display = pv ? 'block' : 'none';
-  if (pv) $('prev').innerHTML = '<b>' + th('预览', 'Preview') + '</b> +' + dur(Math.max(0, el)) + ' · ' + hmZ(S.tview) + ' · <span style="color:var(--dim)">' + th(S.dragging ? '松手后 10 秒回到现在' : Math.max(0, Math.ceil(10 - (Date.now() - S.dragAt) / 1000)) + ' 秒后回到现在', S.dragging ? 'returns 10 s after release' : 'back to now in ' + Math.max(0, Math.ceil(10 - (Date.now() - S.dragAt) / 1000)) + ' s') + '</span><button class="btn sm" onclick="endPreview()">' + th('回到现在', 'Now') + '</button>';
+  if (pv) $('prev').innerHTML = '<b>' + th('预览', 'Preview') + '</b> +' + dur(Math.max(0, el)) + ' · ' + hmZ(S.tview) + ' · ' + (S.simHold ? '<b style="color:var(--gold)">📌 ' + th('已固定（模拟机）', 'Pinned (sim)') + '</b>' : '<button class="btn sm" onclick="S.simHold=true;S.dragAt=Date.now();tick()">📌 ' + th('固定在这里（模拟机）', 'Pin here (sim)') + '</button> ') + (S.simHold ? '' : '<span style="color:var(--dim)">' + th(S.dragging ? '松手后 10 秒回到现在' : Math.max(0, Math.ceil(10 - (Date.now() - S.dragAt) / 1000)) + ' 秒后回到现在', S.dragging ? 'returns 10 s after release' : 'back to now in ' + Math.max(0, Math.ceil(10 - (Date.now() - S.dragAt) / 1000)) + ' s') + '</span>') + '<button class="btn sm" onclick="S.simHold=false;endPreview()">' + th('回到现在', 'Now') + '</button>';
   if (L_plane && p.pos) {
     if (!S.dragging) L_plane.setLatLng(p.pos);
     const pe = document.getElementById('plane'); if (pe) pe.style.transform = 'rotate(' + Math.round(p.hdg || 0) + 'deg)';
@@ -1710,7 +1710,7 @@ function setFix(fx) {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v115';
+const APPV = 'v116';
 // 产品版（卖给别的飞行员）：用他自己的后台；面试题库等只给我自己的功能隐藏
 const PRO = window.__ED === 'pro' || lsGet('ed') === 'pro'; if (PRO) document.documentElement.classList.add('pro');
 const DEF_CLOCK = PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';
