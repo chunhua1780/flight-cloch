@@ -222,6 +222,8 @@ html.eink #apn{border-color:#000}html.eink #apn .ah{color:#000}
 .rt .rr small{font-size:.72em;font-weight:700;color:#444}
 /* 起飞前：大卡片（OFP 编号 + 跑道 + 离场程序）、航班号下面红色起飞倒计时 */
 #arrc{display:none;background:#fff;border:3px solid #000;border-radius:12px;padding:6px 14px 8px;box-shadow:0 4px 14px rgba(0,0,0,.25);text-align:center}#arrc .h{font-size:13px;font-weight:900;color:#444}#arrc .rw{font-size:44px;font-weight:900;line-height:1}#arrc .rw small{font-size:16px;color:#444;margin-right:6px}#arrc .st{font-size:30px;font-weight:900;color:#1c5fc4;margin-top:2px}#arrc .btn{margin-top:6px}
+/* 正在飞向的航路点（航班号下面那一行 / 旁边列表）：白底黑字，外面绿框闪烁 */
+.wp.nx .bx,#wps .wp.nx .bx{background:#fff!important;color:#000!important;border:4px solid #00c853!important;animation:nxbx 1s steps(1) infinite}.wp.nx .bx *{color:#000!important}@keyframes nxbx{50%{border-color:#fff}}
 #nxring{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:5px solid #00c853;border-radius:50%;box-sizing:border-box;pointer-events:none;z-index:4;animation:nxb 1s steps(1) infinite}@keyframes nxb{50%{opacity:0}}
 #depc{display:none;background:#fff;border:3px solid #000;border-radius:12px;padding:4px 12px 6px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #depc .on{font-size:12px;font-weight:900;color:#444;letter-spacing:.06em}#depc .on b{display:block;font-size:52px;line-height:.95;color:#000;letter-spacing:-.02em}
@@ -420,7 +422,7 @@ const MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SE
 let busy = false, BAD = [];
 // 版本：网页版本（自动更新）+ App 版本
 const VER = () => { let w = '', a = ''; try { w = window.AndroidPanel && AndroidPanel.webVer ? AndroidPanel.webVer() : ''; a = window.AndroidPanel && AndroidPanel.version ? AndroidPanel.version() : ''; } catch (e) {} return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : ''); };
-const PAGEV = '202611291445';
+const PAGEV = '202611300211';
 async function update(quiet) {
   if (busy) return; if (!navigator.onLine) { MSG = '📵 ' + X('离线', 'Offline'); draw(); return; }
   if (!ls('key') && !GH().tok) { openSet(); return; }
@@ -1103,15 +1105,15 @@ function arrShow(L, ph, off, now) {
     h = '<div class="h">🛬 ' + XS('落地', 'Arrival') + ' · ' + esc(L.arr || L.bi) + '</div>' + (L.arw ? '<div class="rw"><small>RWY</small>' + esc(L.arw) + '</div>' : '') + (L.star ? '<div class="st">' + esc(L.star) + '</div>' : '') + '<span class="btn">✓ ' + XS('知道了', 'OK') + '</span>';
   if (b.innerHTML !== h) b.innerHTML = h; b.style.display = h ? 'block' : 'none';
 }
-$('depc').onclick = async e => { if (!e.target.closest('[data-pic]') || !CUR) return; const L = CUR, v = await askT(XS('机长 PIC 员工号（留空 = 不显示）', 'PIC staff number (empty = none)'), ls('pic.' + L.k) || L.pic || ''); if (v !== null) { ls('pic.' + L.k, v.trim().toUpperCase()); draw(); } };
+$('depc').onclick = async e => { if (!CUR) return; if (!e.target.closest('[data-pic]')) { ls('depx.' + CUR.k, ls('depx.' + CUR.k) === '1' ? '0' : '1'); draw(); return; } const L = CUR, v = await askT(XS('机长 PIC 员工号（留空 = 不显示）', 'PIC staff number (empty = none)'), ls('pic.' + L.k) || L.pic || ''); if (v !== null) { ls('pic.' + L.k, v.trim().toUpperCase()); draw(); } };
 $('arrc').onclick = () => { if (CUR) ls('arrc.' + CUR.k, '1'); $('arrc').style.display = 'none'; };
 function crrBox() { let b = $('crr'); if (!b) { b = document.createElement('div'); b.id = 'crr'; b.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:999;background:#fff;color:#000;border:4px solid #000;border-radius:14px;padding:16px 22px;font-weight:800;text-align:center;min-width:280px;display:none'; b.onclick = () => { CRR_OPEN = 0; if (CUR) ls('crr.' + CUR.k, '1'); b.style.display = 'none'; }; document.body.appendChild(b); }
-  let k = $('crrb'); if (!k) { k = document.createElement('div'); k.id = 'crrb'; k.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:998;background:#fff;color:#000;border:3px solid #000;border-radius:10px;padding:6px 12px;font-size:18px;font-weight:800;display:none'; k.textContent = '😴 ' + XS('休息', 'Rest'); k.onclick = () => { CRR_OPEN = Date.now(); draw(); }; document.body.appendChild(k); }
+  let k = $('crrb'); if (!k) { k = document.createElement('div'); k.id = 'crrb'; k.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:998;background:#fff;color:#000;border:2px solid #000;border-radius:8px;padding:2px 6px;font-size:14px;font-weight:800;display:none'; k.textContent = '😴'; k.onclick = () => { const b = $('crr'); if (b && b.style.display === 'block') { CRR_OPEN = 0; if (CUR) ls('crr.' + CUR.k, '1'); b.style.display = 'none'; } else { CRR_OPEN = Date.now(); draw(); } }; document.body.appendChild(k); }
   return [b, k]; }
 function crrShow(L, ph, off, now) {
   const [b, k] = crrBox(), tr = L.tr || 0, n = tr > 12 * 60 ? 2 : tr >= 9 * 60 ? 3 : 0, ok = ph === 1 && n > 0 && !L.noOfp;
   k.style.display = ok ? 'block' : 'none';
-  const auto = now >= off + 5 * MIN && now < off + 6.5 * MIN && !ls('crr.' + L.k), man = CRR_OPEN && now - CRR_OPEN < 3 * MIN;
+  const auto = now >= off + 10 * MIN && now < off + 11.5 * MIN && !ls('crr.' + L.k), man = CRR_OPEN && now - CRR_OPEN < 3 * MIN;
   if (!ok || !(auto || man)) { if (b.style.display !== 'none') b.style.display = 'none'; if (!man) CRR_OPEN = 0; return; }
   const s = off + 10 * MIN, e = off + (tr - 60) * MIN, seg = Math.floor((e - s) / n / MIN) * MIN, cur = now >= s && now < e ? Math.min(n - 1, Math.floor((now - s) / seg)) : -1;
   let h = '<div style="font-size:22px">😴 ' + XS('机组休息时间', 'Crew rest') + ' · ' + n + XS(' 组', ' groups') + '</div>';
@@ -1290,6 +1292,7 @@ function depShow(L, ph, off, now) {
     if (sd && sd - now < 24 * HOUR) h += '<div class="cd"><small>' + XS('轮挡', 'OFF BLK') + ' ' + hmZ(sd) + 'Z</small>' + (sd >= now ? hm(sd - now) : '+' + hm(now - sd)) + '</div>';   // 倒计时放在地图卡片里（不再挂在航班号下面）
     const pic = ls('pic.' + L.k) || L.pic || '';   // 机长员工号：OFP 里没有就点这一行自己填
     h += '<div class="pc" data-pic="1"><small>PIC</small>' + (pic ? esc(pic) : '<i>' + XS('点这里填', 'tap to enter') + '</i>') + '</div>';
+    if (ls('depx.' + L.k) === '1') h = '<div style="font-size:15px;font-weight:900;padding:2px 0">🛫 ' + (L.drw ? 'RWY ' + esc(L.drw) + ' ' : '') + (sd && sd >= now && sd - now < 24 * HOUR ? hm(sd - now) + ' ' : '') + '▸</div>';   // 点一下收起成一小条，再点一下展开
   }
   if (b.innerHTML !== h) b.innerHTML = h; b.style.display = h ? 'block' : 'none';
   if (c.innerHTML !== t) c.innerHTML = t; c.style.display = t ? 'block' : 'none';
