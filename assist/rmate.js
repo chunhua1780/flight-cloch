@@ -148,8 +148,8 @@
         const N = wpts(), k = Math.max(0, Math.min(N.length - 1, st.pw == null ? curWp() : st.pw)), w = N[k], off = st.po || 0;
         h += '<div class="nx-pos"><div>📍 <b>' + T('我们在哪里', 'Where are we') + '</b> <span class="ldim">' + T('点航路点 · +海里 = 还没到 · −海里 = 已经过了', 'tap a waypoint · + nm = before it · − nm = past it') + '</span></div>'
           + '<div class="nx-wps" id="nx-wps">' + N.map((x, i) => '<span class="' + (i === k ? 'on' : '') + '" onclick="RMATE.wp(' + i + ')">' + esc(x.id) + '</span>').join('') + '</div>'
-          + '<div class="nx-ch" style="margin-top:6px"><span onclick="RMATE.wp(' + (k - 1) + ')">◀</span><b style="font-size:19px;padding:0 8px">' + (w ? esc(w.id) : '—') + ' ' + (off > 0 ? '+' : '') + off + ' nm</b><span onclick="RMATE.wp(' + (k + 1) + ')">▶</span>'
-          + [-50, -10, 10, 50].map(d => '<span onclick="RMATE.off(' + d + ')">' + (d > 0 ? '+' : '') + d + '</span>').join('') + '<span onclick="RMATE.off(0, 1)">0</span>'
+          + '<div class="nx-ch" style="margin-top:6px"><span onclick="RMATE.wp(' + (k - 1) + ')">◀</span><b style="font-size:19px;padding:0 8px">' + (w ? esc(w.id) : '—') + '</b><span onclick="RMATE.wp(' + (k + 1) + ')">▶</span>'
+          + '<span class="nx-nm" onclick="RMATE.pad()">' + (off > 0 ? '+' : '') + off + ' nm ✎</span>'
           + (S.simHold ? '<span onclick="RMATE.pos(null)">' + T('回到实际', 'Actual') + '</span>' : '') + '</div>'
           + '<div class="ldim">' + (off > 0 ? T('离 ' + w.id + ' 还有 ' + off + ' 海里', off + ' nm before ' + w.id) : off < 0 ? T('已过 ' + w.id + ' ' + (-off) + ' 海里', (-off) + ' nm past ' + w.id) : T('正在 ' + (w ? w.id : ''), 'over ' + (w ? w.id : ''))) + ' · ' + (S.tview ? hm(S.tview) : '') + '</div></div>';
       }
@@ -207,12 +207,21 @@
     for (let i = 1; i < A.length; i++) if (D <= A[i].dist) { const a = A[i - 1], b = A[i], f = b.dist > a.dist ? (D - a.dist) / (b.dist - a.dist) : 0; return a.t + f * (b.t - a.t); } return A[A.length - 1].t; }
   function goWp() { const N = wpts(), w = N[st.pw]; if (!w) return; pos(Math.max(0, Math.round(elAt(w.dist - (st.po || 0))))); }
   function wp(i) { const N = wpts(); st.pw = Math.max(0, Math.min(N.length - 1, i)); save(); goWp(); setTimeout(() => { const e = document.querySelector('#nx-wps .on'); if (e) e.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 30); }
+  // 数字键盘：0–9、±、⌫，确定 = 设成这个海里数（+ 还没到，− 已经过了）
+  function pad() { let v = String(st.po || 0), neg = v[0] === '-'; v = v.replace('-', ''); if (v === '0') v = '';
+    let o = document.getElementById('nx-pad'); if (o) o.remove(); o = document.createElement('div'); o.id = 'nx-pad';
+    const show = () => { o.querySelector('.pv').textContent = (neg ? '−' : '+') + (v || '0') + ' nm'; o.querySelector('.ph').textContent = (v && +v ? (neg ? T('已经过了 ', 'past ') : T('还没到，还有 ', 'before, ')) + v + T(' 海里', ' nm') : T('正在航路点上', 'over the waypoint')); };
+    o.innerHTML = '<div class="pb"><div class="pv"></div><div class="ph ldim"></div><div class="pk">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', '±', '0', '⌫'].map(x => '<span data-k="' + x + '">' + x + '</span>').join('') + '</div><div class="pk2"><span data-k="x">' + T('取消', 'Cancel') + '</span><span data-k="ok" class="ok">' + T('确定', 'OK') + '</span></div></div>';
+    o.onclick = e => { const k = (e.target.closest('[data-k]') || {}).dataset; if (!k) { if (e.target === o) o.remove(); return; } const c = k.k;
+      if (c === 'x') { o.remove(); return; } if (c === 'ok') { o.remove(); st.po = (neg ? -1 : 1) * (+v || 0); if (st.pw == null) st.pw = curWp(); save(); goWp(); return; }
+      if (c === '±') neg = !neg; else if (c === '⌫') v = v.slice(0, -1); else if (v.length < 4) v = (v + c).replace(/^0+/, ''); show(); };
+    document.body.appendChild(o); show(); }
   function off(d, reset) { st.po = reset ? 0 : (st.po || 0) + d; if (st.pw == null) st.pw = curWp(); save(); goWp(); }
   function pos(v, live) { if (typeof S === 'undefined' || !S.ofp) return;
     if (v === null) { S.simHold = false; if (typeof endPreview === 'function') endPreview(); render(); return; }
     S.drag = +v; S.dragAt = Date.now(); S.simHold = true; S.follow = false; S.dragging = !!live;
     if (live && Date.now() - posT < 300) return; posT = Date.now(); try { tick(); } catch (e) {} render(); }
-  window.RMATE = { pos, wp, off, wx: i => { EXW[i] = !EXW[i]; render(); },
+  window.RMATE = { pos, wp, off, pad, wx: i => { EXW[i] = !EXW[i]; render(); },
     open() { start(); save(); render(); document.getElementById('nnc').classList.add('open'); },
     close() { document.getElementById('nnc').classList.remove('open'); },
     reset() { if (!confirm(T('清空这次的处置记录，重新开始？', 'Clear and start over?'))) return; st = fresh(); start(); save(); render(); document.getElementById('nnc-pg').scrollTop = 0; },
