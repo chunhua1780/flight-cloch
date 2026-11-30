@@ -3314,7 +3314,7 @@ function draw() {
   var csd = String(cs || '').toUpperCase().replace(/\s+/g, ''),
     csSame = !csd || csd.replace(/^[A-Z]+0*/, '') === dg || csd === String(noOf(L) || '').toUpperCase();
   var cm = /^([A-Z]{2,3})(.*)$/.exec(csd) || ['', csd, ''];
-  var fl = (csSame ? '<small>' + esc(pf) + '</small>' + esc(dg) : '<small class="cpf"><span class="fno">' + esc(pf + dg) + '</span>' + esc(pf) + '</small>' + esc(cm[2])) + '<span class="dd">▾</span>';
+  var fl = (csSame ? '<small>' + esc(pf) + '</small>' + esc(dg) : '<small class="cpf"><span class="fno">' + esc(dg) + '</span>' + esc(pf) + '</small>' + esc(cm[2])) + '<span class="dd">▾</span>';
   if ($('fl').innerHTML !== fl) {
     $('fl').innerHTML = fl;
   }
