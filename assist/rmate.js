@@ -143,6 +143,12 @@
     FLOW.forEach(g => {
       const its = g.items.filter(visible), gd = groupDone(g.g), active = nx && nx.g === g.g;
       h += '<div class="nx-g' + (gd ? ' done' : '') + (active ? ' act' : '') + (g.key ? ' key' : '') + '"><div class="nx-gh"><span class="nx-L">' + g.g + '</span><b>' + T(g.zh, g.en) + '</b>' + (gd ? ' <span class="nx-ok">✓</span>' : '') + '</div>';
+      if (g.g === 'E' && typeof S !== 'undefined' && S.ofp) {   // 模拟机：飞到哪里不知道 → 拖到所在的航路点，机场、天气、距离都按这个位置和计划时间重新算
+        const trip = S.ofp.times.trip || 0, el = Math.round(S.elView != null && S.drag != null ? S.drag : (S.elView || 0)), wp = (S.ofp.navlog || []).filter(w => w.t <= el).slice(-1)[0], nw = (S.ofp.navlog || []).find(w => w.t > el);
+        h += '<div class="nx-pos"><div>📍 <b>' + T('我们在哪里', 'Where are we') + '</b> <span class="ldim">' + T('（模拟机 / 假设）拖动选航路点', '(sim / what-if) drag to a waypoint') + '</span></div>'
+          + '<input type="range" min="0" max="' + trip + '" step="1" value="' + Math.max(0, Math.min(trip, el)) + '" oninput="RMATE.pos(this.value, 1)" onchange="RMATE.pos(this.value)" style="width:100%">'
+          + '<div><b>' + (wp ? esc(wp.id) : '—') + (nw ? ' → ' + esc(nw.id) : '') + '</b> · +' + Math.floor(el / 60) + ':' + z2(el % 60) + ' · ' + (S.tview ? hm(S.tview) : '') + (S.simHold ? ' <span class="nx-ch"><span onclick="RMATE.pos(null)">' + T('回到实际位置', 'Back to actual') + '</span></span>' : '') + '</div></div>';
+      }
       if (gd && !active && !g.key && g.g !== 'N') { h += '</div>'; return; }   // 做完的段落收起来（E 和正常程序一直展开）
       its.forEach(it => {
         const d = st.done[it.id], sk = st.skip[it.id], cur = nx && nx.id === it.id;
@@ -189,7 +195,12 @@
   function tickEl() { const e = document.getElementById('nx-el'); if (e && st.t0) { const m = Math.floor((Date.now() - st.t0) / 60000); e.textContent = Math.floor(m / 60) + ':' + z2(m % 60); } }
   setInterval(tickEl, 15000);
   const start = () => { if (!st.t0) st.t0 = Date.now(); };
-  window.RMATE = {
+  let posT = 0;
+  function pos(v, live) { if (typeof S === 'undefined' || !S.ofp) return;
+    if (v === null) { S.simHold = false; if (typeof endPreview === 'function') endPreview(); render(); return; }
+    S.drag = +v; S.dragAt = Date.now(); S.simHold = true; S.follow = false; S.dragging = !!live;
+    if (live && Date.now() - posT < 300) return; posT = Date.now(); try { tick(); } catch (e) {} render(); }
+  window.RMATE = { pos,
     open() { start(); save(); render(); document.getElementById('nnc').classList.add('open'); },
     close() { document.getElementById('nnc').classList.remove('open'); },
     reset() { if (!confirm(T('清空这次的处置记录，重新开始？', 'Clear and start over?'))) return; st = fresh(); start(); save(); render(); document.getElementById('nnc-pg').scrollTop = 0; },

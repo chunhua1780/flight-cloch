@@ -268,6 +268,7 @@ div.en,.wl .en{display:block;margin-left:0}
 /* OFP 解读 */
 #dec{position:fixed;inset:0;z-index:3400;background:var(--bg);display:none;flex-direction:column}
 #dec.open{display:flex}
+.nx-pos{background:var(--card);border:2px solid var(--gold);border-radius:10px;padding:8px 10px;margin:6px 0 8px;font-size:14px}
 html.pro #b-iv{display:none!important}
 #dec .bar{display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top)) 12px 8px;background:var(--top);border-bottom:1px solid var(--line)}
 #dec-q{width:150px;background:var(--input);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:14px;text-transform:uppercase}
@@ -1114,7 +1115,8 @@ function tick() {
   $('utc').innerHTML = z2(new Date(t).getUTCHours()) + ':' + z2(new Date(t).getUTCMinutes()) + '<small>UTC</small>';
   if (!S.ofp) return;
   const o = S.ofp;
-  if (S.drag != null && !S.dragging && Date.now() - S.dragAt > 10000) { S.drag = null; S.follow = true; rcOn(true); lastList = 0; S.userScroll = 0; }
+  if (S.drag != null && !S.dragging && !S.simHold && Date.now() - S.dragAt > 10000) {   // RMATE 里拖到的位置（模拟机）一直保持，点「回到实际位置」才回来
+ S.drag = null; S.follow = true; rcOn(true); lastList = 0; S.userScroll = 0; }
   const pv = S.drag != null;
   const elA = elAt(t);
   const el = pv ? S.drag : elA;
@@ -1708,7 +1710,7 @@ function setFix(fx) {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v114';
+const APPV = 'v115';
 // 产品版（卖给别的飞行员）：用他自己的后台；面试题库等只给我自己的功能隐藏
 const PRO = window.__ED === 'pro' || lsGet('ed') === 'pro'; if (PRO) document.documentElement.classList.add('pro');
 const DEF_CLOCK = PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';
