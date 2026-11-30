@@ -337,7 +337,8 @@ function einkPix(cv) {
     d[i] = d[i + 1] = d[i + 2] = v; }
   g.putImageData(im, 0, 0);
 }
-const API = 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';
+const PRO = (() => { try { return window.__ED === 'pro' || localStorage.getItem('pnl.ed') === 'pro'; } catch (e) { return false; } })();   // 产品版：用买家自己的后台
+const API = (() => { try { return localStorage.getItem('pnl.api') || ''; } catch (e) { return ''; } })() || (PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec');
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('pnl.' + k); localStorage.setItem('pnl.' + k, v); } catch (e) { return null; } if (!ls.quiet && /^(atd|zfw|cs|ato)\./.test(k)) stPush(k, v); };
 // ---------- 共享状态：ATD、实际 ZFW、呼号、过点时间 —— 改了马上传云端（没网先排队），其它设备有网就收到 ----------
 function stPush(k, v) {
@@ -422,7 +423,7 @@ const MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SE
 let busy = false, BAD = [];
 // 版本：网页版本（自动更新）+ App 版本
 const VER = () => { let w = '', a = ''; try { w = window.AndroidPanel && AndroidPanel.webVer ? AndroidPanel.webVer() : ''; a = window.AndroidPanel && AndroidPanel.version ? AndroidPanel.version() : ''; } catch (e) {} return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : ''); };
-const PAGEV = '202611300319';
+const PAGEV = '202611300326';
 async function update(quiet) {
   if (busy) return; if (!navigator.onLine) { MSG = '📵 ' + X('离线', 'Offline'); draw(); return; }
   if (!ls('key') && !GH().tok) { openSet(); return; }
@@ -473,7 +474,7 @@ async function gunzip(u8) {
   if (window.AndroidPanel && AndroidPanel.gunzip) return AndroidPanel.gunzip(b64of(u8));
   throw new Error('no gunzip');
 }
-async function ghRaw(path) { const g = GH(); if (!g.tok) return null; const r = await fetch('https://api.github.com/repos/' + g.repo + '/contents/' + path + '?_=' + Date.now(), { headers: { Authorization: 'Bearer ' + g.tok, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' }); return r.ok ? r : null; }
+async function ghRaw(path) { const g = GH(); if (!g.tok) { if (!ls('key') || !navigator.onLine) return null; const j = await postK({ action: 'fsget', path }); if (!j || !j.ok) return null; const b = atob(j.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Response(u); } const r = await fetch('https://api.github.com/repos/' + g.repo + '/contents/' + path + '?_=' + Date.now(), { headers: { Authorization: 'Bearer ' + g.tok, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' }); return r.ok ? r : null; }
 async function cloudSync(now) {
   const r = await ghRaw('ofpdata/index.json'); if (!r) return 0; const idx = await r.json(); let got = 0;
   for (const x of idx) {

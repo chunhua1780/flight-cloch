@@ -9,7 +9,8 @@
   const GH = () => ({ tok: lsGet('ghtok') || '', repo: lsGet('ghrepo') || 'chunhua1780/flight-box' });
   const keyOf = o => (o.flight.no + o.flight.date).replace(/[^\w.-]/g, '');
   async function gh(path) {
-    const g = GH(); if (!g.tok) return null;
+    const g = GH(); if (!g.tok) { const k = lsGet('key'); if (!k || !navigator.onLine) return null;   // 产品版：没有 GitHub，从自己的后台（Google Drive）读
+      try { const j = JSON.parse(await (await fetch(clockUrl() + '?k=' + encodeURIComponent(k), { method: 'POST', body: JSON.stringify({ action: 'fsget', path }) })).text()); if (!j.ok) return null; const b = atob(j.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Response(u); } catch (e) { return null; } }
     const r = await fetch('https://api.github.com/repos/' + g.repo + '/contents/' + path + '?_=' + Date.now(), { headers: { Authorization: 'Bearer ' + g.tok, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
     return r.ok ? r : null;
   }

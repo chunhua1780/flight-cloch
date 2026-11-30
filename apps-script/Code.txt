@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-11-29d';
+const BACKEND_VER = '2026-11-30a';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -98,6 +98,7 @@ function postJson_(text) {
   if (j.action === 'kb') return JSON.stringify(kbGet_());
   // 飞行记录本：云端保存（你自己 Google Drive 里的一个表格）
   if (j.action === 'lbsync') return JSON.stringify(lbSync_(j));
+  if (j.action === 'fsget') return JSON.stringify(fsGet_(j));   // 产品版：设备读自己 Drive 里的云端文件
   // 排班历史（过去 400 天）：模拟机、备份、地面课、休假……统计执勤天 / 休息天、模拟机记进记录本
   if (j.action === 'roster') { const days = Math.min(400, Math.max(1, +j.days || 400)), now = new Date(); return JSON.stringify({ ok: true, ev: events_(new Date(now.getTime() - days * 864e5), new Date(now.getTime() + 40 * 864e5)).map(function (e) { return { t: e.title, s: Date.parse(e.start), e: Date.parse(e.end), a: e.allDay ? 1 : 0, k: e.kind || '' }; }) }); }
   // 邮箱里的 OFP PDF：列出最近的附件 + 排班上的航段；按需下载
@@ -1044,7 +1045,7 @@ function ofpGet_(j) {
 const GITHUB_REPO_INLINE = 'chunhua1780/flight-box';   // GITHUB_TOKEN_INLINE：在 Secrets.gs 里
 function gh_(method, path, body) {
   const pr = PropertiesService.getScriptProperties(), tok = pr.getProperty('GITHUB_TOKEN') || GITHUB_TOKEN_INLINE, repo = pr.getProperty('GITHUB_REPO') || GITHUB_REPO_INLINE;
-  if (!tok) return null;
+  if (!tok) return drv_(method, path, body);   // 没有 GitHub（产品版）：存在自己的 Google Drive 里，用法一样
   const r = UrlFetchApp.fetch('https://api.github.com/repos/' + repo + '/contents/' + path, { method: method, muteHttpExceptions: true, contentType: 'application/json',
     headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, payload: body ? JSON.stringify(body) : undefined });
   return { code: r.getResponseCode(), j: (function () { try { return JSON.parse(r.getContentText()); } catch (e) { return null; } })() };
@@ -1410,7 +1411,6 @@ function cloudIdxSave_(c, upd) {
 function ghPut_(path, b64, msg) { const cur = gh_('get', path); const body = { message: msg, content: b64 }; if (cur && cur.code === 200 && cur.j && cur.j.sha) body.sha = cur.j.sha; return gh_('put', path, body); }
 function ofpSave_(j) {
   const k = String(j.k || '').replace(/[^\w.-]/g, ''); if (!k || !j.text || String(j.text).length < 1000) return { ok: false, error: 'no data' };
-  if (!(PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN') || GITHUB_TOKEN_INLINE)) return { ok: false, error: 'no GITHUB_TOKEN' };
   try { const m = j.meta || {}; [m.dep, m.arr].forEach(function (ic) { apWeb_(ic); }); } catch (e) {}   // 先上网整理起降机场的注意事项（每个机场 30 天更新一次），简报生成时就有了
   const gz = Utilities.gzip(Utilities.newBlob(String(j.text), 'text/plain', k + '.txt'));
   const r = ghPut_('ofpdata/' + k + '.txt.gz', Utilities.base64Encode(gz.getBytes()), 'ofp ' + k);
@@ -1503,6 +1503,7 @@ function fiLoad_() {
 }
 function ghRawText_(path) {
   const pr = PropertiesService.getScriptProperties(), tok = pr.getProperty('GITHUB_TOKEN') || GITHUB_TOKEN_INLINE, repo = pr.getProperty('GITHUB_REPO') || GITHUB_REPO_INLINE;
+  if (!tok) { const f = drvFile_(path); return f ? f.getBlob().getDataAsString('UTF-8') : ''; }
   return UrlFetchApp.fetch('https://api.github.com/repos/' + repo + '/contents/' + path, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github.raw+json' } }).getContentText('UTF-8');
 }
 function fiGet_() { try { return { ok: true, db: fiLoad_().db }; } catch (e) { return { ok: false, error: String(e).slice(0, 160) }; } }
@@ -1711,3 +1712,24 @@ function sigmet_() {
   const res = { ok: true, t: Date.now(), s: out }; try { cache.put('sigmet', JSON.stringify(res), 600); } catch (e) {}
   return res;
 }
+
+// ======== 产品版的云端：没有 GitHub 时，所有「云端文件」存在自己 Google Drive 的 Pilot Suite 文件夹里 ========
+// 和 GitHub 内容接口一样的用法：get → { code, j: { content(base64), sha } }；put { content(base64) }；delete
+function drvDir_() { const pr = PropertiesService.getScriptProperties(), id = pr.getProperty('DRIVE_DIR'); if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const it = DriveApp.getFoldersByName('Pilot Suite data'), d = it.hasNext() ? it.next() : DriveApp.createFolder('Pilot Suite data'); pr.setProperty('DRIVE_DIR', d.getId()); return d; }
+const drvName_ = function (path) { return String(path).replace(/^\/+/, '').replace(/\//g, '__'); };
+function drvFile_(path) { const it = drvDir_().getFilesByName(drvName_(path)); return it.hasNext() ? it.next() : null; }
+function drv_(method, path, body) {
+  try {
+    const f = drvFile_(path);
+    if (method === 'get') return f ? { code: 200, j: { content: Utilities.base64Encode(f.getBlob().getBytes()), sha: f.getId(), size: f.getSize() } } : { code: 404, j: null };
+    if (method === 'put') { const blob = Utilities.newBlob(Utilities.base64Decode(String(body && body.content || '')), 'application/octet-stream', drvName_(path));
+      if (f) { f.setTrashed(true); } const n = drvDir_().createFile(blob); return { code: f ? 200 : 201, j: { content: { sha: n.getId() } } }; }
+    if (method === 'delete') { if (f) f.setTrashed(true); return { code: 200, j: {} }; }
+  } catch (e) { return { code: 500, j: { message: String(e).slice(0, 200) } }; }
+  return { code: 400, j: null };
+}
+// 设备读云端文件（产品版没有 GitHub）：POST {action:'fsget', path} → { ok, b64 }
+function fsGet_(j) { const path = String(j.path || '').replace(/\.\./g, ''); if (!/^(ofpdata|fidata)\//.test(path)) return { ok: false, error: 'path' };
+  const g = gh_('get', path); if (!g || g.code !== 200 || !g.j) return { ok: false, error: 'not found', code: g && g.code };
+  let b64 = g.j.content; if (!b64 && g.j.sha) { return { ok: false, error: 'too large' }; } return { ok: true, b64: String(b64).replace(/\s/g, '') }; }

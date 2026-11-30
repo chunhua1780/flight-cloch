@@ -377,7 +377,20 @@ function einkPix(cv) {
   }
   g.putImageData(im, 0, 0);
 }
-var API = 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';
+var PRO = function () {
+  try {
+    return window.__ED === 'pro' || localStorage.getItem('pnl.ed') === 'pro';
+  } catch (e) {
+    return false;
+  }
+}();
+var API = function () {
+  try {
+    return localStorage.getItem('pnl.api') || '';
+  } catch (e) {
+    return '';
+  }
+}() || (PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec');
 var _ls = function ls(k, v) {
   try {
     if (v === undefined) return localStorage.getItem('pnl.' + k);
@@ -899,7 +912,7 @@ var VER = function VER() {
   } catch (e) {}
   return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : '');
 };
-var PAGEV = '202611300319';
+var PAGEV = '202611300326';
 function update(_x4) {
   return _update.apply(this, arguments);
 }
@@ -1237,18 +1250,39 @@ function ghRaw(_x6) {
 }
 function _ghRaw() {
   _ghRaw = _asyncToGenerator(_regenerator().m(function _callee13(path) {
-    var g, r;
+    var g, j, _b, _u, i, r;
     return _regenerator().w(function (_context16) {
       while (1) switch (_context16.n) {
         case 0:
           g = GH();
           if (g.tok) {
+            _context16.n = 4;
+            break;
+          }
+          if (!(!_ls('key') || !navigator.onLine)) {
             _context16.n = 1;
             break;
           }
           return _context16.a(2, null);
         case 1:
           _context16.n = 2;
+          return postK({
+            action: 'fsget',
+            path: path
+          });
+        case 2:
+          j = _context16.v;
+          if (!(!j || !j.ok)) {
+            _context16.n = 3;
+            break;
+          }
+          return _context16.a(2, null);
+        case 3:
+          _b = atob(j.b64), _u = new Uint8Array(_b.length);
+          for (i = 0; i < _b.length; i++) _u[i] = _b.charCodeAt(i);
+          return _context16.a(2, new Response(_u));
+        case 4:
+          _context16.n = 5;
           return fetch('https://api.github.com/repos/' + g.repo + '/contents/' + path + '?_=' + Date.now(), {
             headers: {
               Authorization: 'Bearer ' + g.tok,
@@ -1256,7 +1290,7 @@ function _ghRaw() {
             },
             cache: 'no-store'
           });
-        case 2:
+        case 5:
           r = _context16.v;
           return _context16.a(2, r.ok ? r : null);
       }
@@ -1579,7 +1613,7 @@ function _cloudSync() {
           break;
         case 19:
           _loop9 = _regenerator().m(function _loop9() {
-            var x, a, _b, _t32, _t33, _t34, _t35, _t36;
+            var x, a, _b2, _t32, _t33, _t34, _t35, _t36;
             return _regenerator().w(function (_context21) {
               while (1) switch (_context21.p = _context21.n) {
                 case 0:
@@ -1606,7 +1640,7 @@ function _cloudSync() {
                   _context21.n = 4;
                   return ghRaw('ofpdata/' + x.k + '.fulln.html');
                 case 4:
-                  _b = _context21.v;
+                  _b2 = _context21.v;
                   if (!a) {
                     _context21.n = 6;
                     break;
@@ -1618,14 +1652,14 @@ function _cloudSync() {
                 case 5:
                   _t32(_t33, _context21.v);
                 case 6:
-                  if (!_b) {
+                  if (!_b2) {
                     _context21.n = 8;
                     break;
                   }
                   _t34 = _ls;
                   _t35 = 'fullw.' + x.k;
                   _context21.n = 7;
-                  return _b.text();
+                  return _b2.text();
                 case 7:
                   _t34(_t35, _context21.v);
                 case 8:
