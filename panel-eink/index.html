@@ -913,7 +913,7 @@ var VER = function VER() {
   } catch (e) {}
   return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : '');
 };
-var PAGEV = '202611300548';
+var PAGEV = '202611300549';
 function update(_x4) {
   return _update.apply(this, arguments);
 }
@@ -3314,7 +3314,7 @@ function draw() {
   var csd = String(cs || '').toUpperCase().replace(/\s+/g, ''),
     csSame = !csd || csd.replace(/^[A-Z]+0*/, '') === dg || csd === String(noOf(L) || '').toUpperCase();
   var cm = /^([A-Z]{2,3})(.*)$/.exec(csd) || ['', csd, ''];
-  var fl = (csSame ? '<small>' + esc(pf) + '</small>' + esc(dg) : '<small class="cpf"><span class="fno">' + esc(pf + dg) + '</span>' + esc(cm[1]) + '</small>' + esc(cm[2])) + '<span class="dd">▾</span>';
+  var fl = (csSame ? '<small>' + esc(pf) + '</small>' + esc(dg) : '<small class="cpf"><span class="fno">' + esc(pf + dg) + '</span>' + esc(pf) + '</small>' + esc(cm[2])) + '<span class="dd">▾</span>';
   if ($('fl').innerHTML !== fl) {
     $('fl').innerHTML = fl;
   }
