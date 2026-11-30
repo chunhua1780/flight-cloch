@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>无线延迟测试 · Pilot Headset</title>
+<style>
+  :root { --bg:#f2f4f1; --card:#fff; --fg:#17201b; --dim:#5a665f; --line:#d3dad4; --ok:#1d6b58; --warn:#b0602a; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1412; --card:#161f1b; --fg:#e3eae5; --dim:#95a49b; --line:#2a3631; --ok:#4fbf9f; --warn:#e2894a; --bad:#ff6b5e; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:24px 16px 48px; display:flex; flex-direction:column; gap:16px; }
+  h1 { margin:0; font-size:26px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  button { font:inherit; font-size:18px; font-weight:700; padding:14px 18px; border-radius:10px; border:0; background:var(--ok); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .big { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .big div { background:var(--bg); border-radius:8px; padding:10px 12px; }
+  .big b { display:block; font-size:28px; font-variant-numeric:tabular-nums; }
+  .big span { color:var(--dim); font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--dim); font-weight:600; font-size:12px; }
+  .scroll { overflow-x:auto; }
+  #verdict { font-size:18px; font-weight:700; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  ol { margin:0; padding-left:22px; } li { margin:4px 0; }
+  code { background:var(--bg); padding:1px 5px; border-radius:4px; }
+  #log { font:12px/1.4 ui-monospace,Menlo,monospace; color:var(--dim); max-height:160px; overflow:auto; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>📡 无线延迟测试</h1>
+
+  <div class="card">
+    <ol>
+      <li>两块 nRF52840 板子各烧一个程序：<a href="PilotHeadset-base.uf2" download>基站程序（base）</a>、<a href="PilotHeadset-headset.uf2" download>耳机程序（headset）</a>。<br>
+        烧法：板子插电脑，<b>快速按两下复位键</b>，电脑上出现一个 U 盘（名字类似 NICENANO），把对应的 .uf2 文件拖进去，板子会自动重启。</li>
+      <li>"耳机"那块插充电宝或另一个 USB 口，"基站"那块插这台电脑。</li>
+      <li>用 <b>Chrome 或 Edge</b> 打开本页，点下面的按钮，选"基站"那块板子的串口。</li>
+      <li>先放在一起测 1 分钟，再把"耳机"挪远一点、隔一面墙、或者到 Wi-Fi 多的地方再测。</li>
+    </ol>
+  </div>
+
+  <div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <button id="go">🔌 连接基站板子</button>
+    <span id="state" style="color:var(--dim)">未连接</span>
+  </div>
+
+  <div class="card">
+    <div class="big">
+      <div><b id="oneWay">–</b><span>估算单程声音延迟（ms）</span></div>
+      <div><b id="rtt">–</b><span>无线往返 平均（ms）</span></div>
+      <div><b id="p999">–</b><span>无线往返 最慢 0.1%（ms）</span></div>
+      <div><b id="loss">–</b><span>丢包率</span></div>
+    </div>
+    <p id="verdict" style="margin:12px 0 0"></p>
+    <p style="margin:6px 0 0;color:var(--dim);font-size:13px">当前频道：<span id="ch">–</span>。基站每 10 秒换一个频道（避开常见 Wi-Fi 频道）；刚换频道的那一秒可能有几个丢包，属正常。</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 8px">各频道汇总</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>频率</th><th>秒数</th><th>丢包率</th><th>最长连续丢包</th><th>往返平均</th><th>往返最慢 0.1%</th><th>估算单程</th></tr></thead>
+      <tbody id="tbl"></tbody>
+    </table></div>
+    <p style="margin:8px 0 0"><button id="copy" style="font-size:14px;padding:8px 12px;background:var(--dim)">📋 复制结果（发给 Claude）</button></p>
+  </div>
+
+  <div class="card"><div id="log"></div></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const per = {};   // mhz -> aggregate
+const lines = [];
+
+if (!('serial' in navigator)) {
+  $('go').disabled = true;
+  $('state').textContent = '这个浏览器不支持串口，请用电脑上的 Chrome 或 Edge 打开';
+}
+
+$('go').onclick = async () => {
+  try {
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    $('state').textContent = '已连接，等待数据 …';
+    $('go').disabled = true;
+    const reader = port.readable.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += value;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, i).trim()); buf = buf.slice(i + 1); }
+    }
+  } catch (e) {
+    $('state').textContent = '连接失败或已断开：' + e.message;
+    $('go').disabled = false;
+  }
+};
+
+function handle(line) {
+  if (!line.startsWith('{')) return;
+  let d;
+  try { d = JSON.parse(line); } catch { return; }
+  lines.push(line);
+  if (lines.length > 2000) lines.shift();
+  $('log').textContent = lines.slice(-12).join('\n');
+  if (d.role === 'headset') { $('state').textContent = '你连接的是"耳机"那块，请换成"基站"那块'; return; }
+  $('state').textContent = '测试中 · 已运行 ' + d.t + ' 秒';
+  $('ch').textContent = d.mhz + ' MHz';
+  $('oneWay').textContent = d.got ? d.oneWayMs.toFixed(1) : '–';
+  $('rtt').textContent = d.got ? (d.rttAvg / 1000).toFixed(2) : '–';
+  $('p999').textContent = d.got ? (d.rttP999 / 1000).toFixed(2) : '–';
+  $('loss').textContent = d.loss.toFixed(1) + '%';
+  verdict(d);
+
+  const a = per[d.mhz] || (per[d.mhz] = { n: 0, sent: 0, got: 0, maxBurst: 0, rttSum: 0, p999: 0, oneWay: 0 });
+  a.n++; a.sent += d.sent; a.got += d.got; a.maxBurst = Math.max(a.maxBurst, d.maxBurst);
+  a.rttSum += d.rttAvg * d.got; a.p999 = Math.max(a.p999, d.rttP999); a.oneWay = Math.max(a.oneWay, d.got ? d.oneWayMs : 0);
+  render();
+}
+
+function verdict(d) {
+  const v = $('verdict');
+  if (!d.got) { v.className = 'bad'; v.textContent = '❌ 收不到"耳机"的回应：检查耳机那块有没有烧对程序、有没有通电'; return; }
+  if (d.oneWayMs <= 6 && d.loss < 1) { v.className = 'ok'; v.textContent = '✅ 很好：单程有望做到 6 ms 以内'; }
+  else if (d.oneWayMs <= 10 && d.loss < 3) { v.className = 'ok'; v.textContent = '✅ 可以：单程约 10 ms 以内'; }
+  else if (d.loss < 10) { v.className = 'warn'; v.textContent = '⚠️ 一般：偶尔慢或丢包偏多，换个频道或缩短距离再看'; }
+  else { v.className = 'bad'; v.textContent = '❌ 差：丢包太多'; }
+}
+
+function render() {
+  const rows = Object.keys(per).sort((a, b) => a - b).map(m => {
+    const a = per[m];
+    const loss = a.sent ? (100 * (a.sent - a.got) / a.sent).toFixed(2) + '%' : '–';
+    const avg = a.got ? (a.rttSum / a.got / 1000).toFixed(2) + ' ms' : '–';
+    return `<tr><td>${m} MHz</td><td>${a.n}</td><td>${loss}</td><td>${a.maxBurst}</td><td>${avg}</td><td>${(a.p999 / 1000).toFixed(2)} ms</td><td>${a.oneWay.toFixed(1)} ms</td></tr>`;
+  });
+  $('tbl').innerHTML = rows.join('');
+}
+
+$('copy').onclick = async () => {
+  const txt = 'Pilot Headset 无线延迟测试\n' + $('tbl').innerText + '\n\n最近数据：\n' + lines.slice(-30).join('\n');
+  try { await navigator.clipboard.writeText(txt); $('copy').textContent = '✅ 已复制'; }
+  catch { $('copy').textContent = '复制失败，请手动选中下面的文字'; }
+};
+</script>
+</body>
+</html>
