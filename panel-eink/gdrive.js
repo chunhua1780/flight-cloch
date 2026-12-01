@@ -5,7 +5,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
 (function () {
   'use strict';
 
-  var CLIENT_ID = '';
+  var CLIENT_ID = '767128796263-b4ttbmea3a4tmlhha9pg3uaamf01iume.apps.googleusercontent.com';
   var SCOPE = 'openid email profile https://www.googleapis.com/auth/drive.appdata';
   var LS = function LS(k, v) {
     try {

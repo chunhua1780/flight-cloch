@@ -4,7 +4,7 @@
    GD.lbsync(body) 和后台的 lbsync 一样的进出格式：合并规则也一样（手改 > ADS-B > 估算 > 计划；同一等级新的赢；删掉的记下来）。 */
 (function () {
   'use strict';
-  const CLIENT_ID = '';   // Google Cloud → 凭据 → OAuth 客户端 ID（Web 应用）。空 = 不显示「用 Google 登录」
+  const CLIENT_ID = '767128796263-b4ttbmea3a4tmlhha9pg3uaamf01iume.apps.googleusercontent.com';   // Google Cloud → 凭据 → OAuth 客户端 ID（Web 应用）。空 = 不显示「用 Google 登录」
   const SCOPE = 'openid email profile https://www.googleapis.com/auth/drive.appdata';
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem('gd.' + k); if (v === null) localStorage.removeItem('gd.' + k); else localStorage.setItem('gd.' + k, v); } catch (e) { return null; } };
   let tok = null, tokExp = 0, client = null, loading = null;
