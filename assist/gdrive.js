@@ -172,7 +172,7 @@
     if (LS('linked') === sig) return true;
     const r = await fetch('https://crewdeck.app/api/me/link', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ be }) });
     const j = await r.json().catch(() => ({})); if (j.ok) LS('linked', sig); return !!j.ok; }
-  window.GD = { on: !!CLIENT_ID, user, signIn, signOut, token, need, get, put, lbsync, preload, ensure, reconnect: () => signIn(), calOn, connectCal, events, roster, me, link };
+  window.GD = { on: !!CLIENT_ID, user, signIn, signOut, token, need, get, put, lbsync, preload, ensure, session: () => LS('sess'), reconnect: () => signIn(), calOn, connectCal, events, roster, me, link };
   // 打开 App 就先把谷歌登录程序准备好（没用后台口令的设备才需要）
 
 })();

@@ -781,6 +781,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     lbsync: lbsync,
     preload: preload,
     ensure: ensure,
+    session: function session() {
+      return LS('sess');
+    },
     reconnect: function reconnect() {
       return signIn();
     },

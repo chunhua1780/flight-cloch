@@ -387,7 +387,7 @@ body:not(.clk-g) .bigclock .t .s{color:var(--clk);opacity:.8}
 </div>
 
 <div id="err" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:3000;background:#2a0f0f;color:#ffb4ae;border:1px solid #6b2a26;border-radius:12px;padding:10px 14px;font:13px/1.4 -apple-system,sans-serif;white-space:pre-wrap"></div>
-<script src="scene.js?v=20261201053332"></script>
+<script src="scene.js?v=20261201124941"></script>
 <script>
 window.onerror = function (m, src, line) {
   var e = document.getElementById('err');
@@ -1735,7 +1735,7 @@ $('s-test').onclick = async () => {
   try {
     await apReady;
     if (LITE && !CFG.ics) throw new Error('Paste your Google Calendar secret address first');
-    if (PRO && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(CFG.api)) throw new Error('Paste your own Apps Script URL (ends with /exec)');
+    if (PRO && !/^https:\/\/(script\.google\.com\/.+\/exec|crewdeck\.app\/api\/clock\?s=.+)$/.test(CFG.api)) throw new Error('Set up from your phone (Use my Google account), or paste your own Apps Script URL (ends with /exec)');
     const j = await (await fetchT(apiUrl(flightsQuery()), 30000, { cache: 'no-store' })).json();
     if (j.ok === false) throw new Error(j.error || 'Read failed');
     const f = normFlights(j);
@@ -1770,7 +1770,7 @@ addEventListener('resize', () => { S.view = null; render(true); });
 addEventListener('resize', () => { if (map && L_route && document.body.dataset.mode === 'flight') fitMap(L_route.__full); });
 
 /* ---------- 自动更新：发现新版本就自己刷新（kiosk 里不用手动刷新） ---------- */
-const APP_VER = '20261201053332';
+const APP_VER = '20261201124941';
 // ---------- 自动诊断：时钟定期把背景状态报给后台（只是技术信息），方便远程排查黑屏 ----------
 const CDIAG = { errs: [], wake: 0, t0: Date.now() };
 window.addEventListener('error', e => { CDIAG.errs.push(String(e.message || e).slice(0, 120)); CDIAG.errs = CDIAG.errs.slice(-5); });
