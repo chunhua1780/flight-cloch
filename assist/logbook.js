@@ -168,17 +168,27 @@
   let editK = null;
   const roleN = r => ({ CAPT: T('机长', 'Captain'), FO: T('副驾驶', 'First Officer'), SO: T('第二副驾驶', 'Second Officer') }[r] || r);
   const srcTag = s => s === 'est' ? '<span class="lsrc e">' + T('估算', 'est.') + '</span>' : s === 'adsb' ? '<span class="lsrc a">ADS-B</span>' : s === 'man' ? '<span class="lsrc m">' + T('手改', 'edited') + '</span>' : s === 'fa' ? '<span class="lsrc f">ATD</span>' : '<span class="lsrc p">' + T('计划', 'plan') + '</span>';
+  // 常用的机型、注册号、人名：从自己的记录本里统计（用得多的排前面），输入时下拉提示；注册号 → 机型自动带出
+  function freq() {
+    const c = { type: {}, reg: {}, name: {} }, r2t = {}, add = (o, v) => { v = String(v || '').trim(); if (v && v !== 'SELF') o[v] = (o[v] || 0) + 1; };
+    LB.forEach(e => { add(c.type, e.type); add(c.reg, e.reg); if (e.reg && e.type) r2t[e.reg] = e.type; add(c.name, e.pic); String(e.crew || '').split(/[,;，]/).forEach(n => add(c.name, n)); });
+    const top = o => Object.keys(o).sort((a, b) => o[b] - o[a]).slice(0, 300);
+    return { type: top(c.type), reg: top(c.reg), name: top(c.name), r2t };
+  }
+  const dl = (id, L) => '<datalist id="' + id + '">' + L.map(v => '<option value="' + esc(v) + '">').join('') + '</datalist>';
   function editor(e) {
     if (!e) return '<div class="lcard"><b>' + T('还没有这一班', 'No flight yet') + '</b><div class="ldim">' + (curKey() ? T('这一班的记录删掉了。', 'This flight was deleted.') + ' <button class="btn sm" onclick="LBK.redo()">' + T('重新建立', 'Re-create') + '</button>' : T('先在「载入 OFP」里读入飞行计划，这里会自动建一条记录。', 'Load an OFP first — a record is created automatically.')) + '</div></div>';
     const r = calc(e), fld = (f, lab) => '<label class="lt"><span>' + lab + '</span><input class="num" data-f="' + f + '" value="' + hhmm(e[f]) + '" inputmode="numeric" maxlength="4">' + srcTag(e.src[f]) + '</label>';
-    return '<div class="lcard"><div class="lhd"><b>' + esc(e.flt) + '</b> · ' + dstr(e.offB || e.date) + ' · ' + esc(e.dep) + ' → ' + esc(e.arr) + ' · ' + esc(e.type) + ' · <input class="lreg" data-f="reg" value="' + esc(e.reg) + '">' +
+    const FQ = freq();
+    return dl('lb-dl-type', FQ.type) + dl('lb-dl-reg', FQ.reg) + dl('lb-dl-name', FQ.name) + '<div class="lcard"><div class="lhd"><b>' + esc(e.flt) + '</b> · ' + dstr(e.offB || e.date) + ' · ' + esc(e.dep) + ' → ' + esc(e.arr) + ' · <input class="lreg" data-f="type" list="lb-dl-type" value="' + esc(e.type) + '" placeholder="' + T('机型', 'Type') + '" autocomplete="off" style="width:110px"> · <input class="lreg" data-f="reg" list="lb-dl-reg" value="' + esc(e.reg) + '" placeholder="' + T('注册号', 'Reg') + '" autocomplete="off" autocapitalize="characters">' +
       '<span style="flex:1"></span><button class="btn sm" onclick="LBK.adsb()">⟳ ' + T('读取 ADS-B 时间', 'Load ADS-B times') + '</button></div>' +
       '<div class="lrow">' + fld('offB', T('撤轮挡', 'Off-block')) + fld('to', T('起飞', 'Take-off')) + fld('ldg', T('落地', 'Landing')) + fld('onB', T('挡轮挡', 'On-block')) + '<span class="ldim" style="align-self:center">UTC</span></div>' +
       '<div class="lrow">' +
       '<span class="pfx"><span class="sw' + (pfMode(e) !== 'none' ? ' on' : '') + '" onclick="LBK.pf()"><b></b>' + T('起落', 'T/O & landing') + '</span>' +
       '<span class="pfopt">' + ['both', 'to', 'ldg'].map(m => '<span class="' + (pfMode(e) === m ? 'on' : '') + '" onclick="LBK.pfSet(\'' + m + '\')">' + pfName(m) + '</span>').join('') + '</span></span>' +
       '<label class="lt"><span>' + T('职务', 'Role') + '</span><select data-f="role">' + ['CAPT', 'FO', 'SO'].map(x => '<option value="' + x + '"' + ((e.role || SET.role) === x ? ' selected' : '') + '>' + roleN(x) + '</option>').join('') + '</select></label>' +
-      ((e.role || SET.role) === 'CAPT' ? '' : '<label class="lt"><span>' + T('机长姓名', 'PIC name') + '</span><input data-f="pic" value="' + esc(e.pic || '') + '" style="width:140px"></label>') +
+      ((e.role || SET.role) === 'CAPT' ? '' : '<label class="lt"><span>' + T('机长姓名', 'PIC name') + '</span><input data-f="pic" list="lb-dl-name" autocomplete="off" value="' + esc(e.pic || '') + '" style="width:140px"></label>') +
+      '<label class="lt"><span>' + T('其他机组', 'Other crew') + '</span><input data-f="crew" list="lb-dl-name" autocomplete="off" value="' + esc(e.crew || '') + '" placeholder="' + T('名字，用逗号分开', 'Names, comma-separated') + '" style="width:190px"></label>' +
       '<label class="lt" style="flex:1"><span>' + T('备注', 'Remarks') + '</span><input data-f="rmk" value="' + esc(e.rmk || '') + '" style="width:100%"></label></div>' +
       '<div class="lsum">' + T('飞行时间', 'Block') + ' <b>' + hm(r.block) + '</b> · ' + T('空中', 'Air') + ' <b>' + hm(r.air) + '</b> · ' + T('夜航', 'Night') + ' <b>' + (hm(r.night) || '0:00') + '</b> · ' +
       T('起飞', 'T/O') + ' ' + (r.toN ? '🌙 ' + T('夜', 'night') : '☀️ ' + T('昼', 'day')) + ' · ' + T('落地', 'Ldg') + ' ' + (r.ldN ? '🌙 ' + T('夜', 'night') : '☀️ ' + T('昼', 'day')) +
@@ -236,6 +246,8 @@
       const f = inp.dataset.f, x = LB.find(q => q.k === (e && e.k)); if (!x) return;
       if (/^(offB|to|ldg|onB)$/.test(f)) { const v = inp.value.replace(/\D/g, ''); if (v.length !== 4 || +v.slice(0, 2) > 23 || +v.slice(2) > 59) { toast(T('请输入 4 位 UTC 时间，例如 0450', 'Enter 4-digit UTC, e.g. 0450')); inp.value = hhmm(x[f]); return; }
         const base = x[f] || x.std || x.date, d = new Date(base); d.setUTCHours(+v.slice(0, 2), +v.slice(2), 0, 0); let t = d.getTime(); if (t - base > 12 * 36e5) t -= 864e5; if (base - t > 12 * 36e5) t += 864e5; x[f] = t; x.src[f] = 'man'; }
+      else if (f === 'reg') { x.reg = OFP.normReg(inp.value.trim().toUpperCase()); const t = freq().r2t[x.reg]; if (t && (!x.type || x.src.typeAuto !== false)) x.type = t; }
+      else if (f === 'type') { x.type = OFP.normType(inp.value.trim()); x.src.typeAuto = false; }
       else x[f] = inp.value.trim();
       save(); render();
     });

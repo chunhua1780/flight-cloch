@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-11-30c';
+const BACKEND_VER = '2026-12-01a';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -1670,17 +1670,19 @@ function aofpRead_(bytes) {
 // ======== 时钟（销售版）发码 ========
 // 激活码表在私有仓库 lic/licences.json：{ "员工号": { "c": "激活码", "ed": "pro|full|lite", "max": 2, "off": 0, "n": "备注", "exp": "2027-11-30" } }（exp 可省略 = 永久）
 // 绑定的设备记在脚本属性 licdev_员工号；off = 1 停用；把这一项删掉设备也就作废
+function licKey_(L, air, staff) { if (air && L[air + ':' + staff]) return air + ':' + staff; if ((!air || air === 'EK') && L[staff]) return staff; return null; }
 function clockApp_(p) {
   const staff = String(p.staff || '').trim().toUpperCase().replace(/\s+/g, ''), code = String(p.code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), dev = String(p.dev || '').slice(0, 64);
+  const air = String(p.air || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
   if (!staff || !code || !dev) return { ok: false, error: 'missing' };
   const cache = CacheService.getScriptCache(); let L = null;
   try { L = JSON.parse(cache.get('lic') || 'null'); } catch (e) {}
   if (!L) { try { L = JSON.parse(ghRawText_('lic/licences.json')); cache.put('lic', JSON.stringify(L), 300); } catch (e) { return { ok: false, error: 'licence list unavailable' }; } }
-  const r = L[staff];
+  const lk = licKey_(L, air, staff), r = lk ? L[lk] : null;   // 码表的键：航空公司:员工号（旧码只有员工号 = EK）
   if (!r || String(r.c).toUpperCase().replace(/[^A-Z0-9]/g, '') !== code) { Utilities.sleep(1500); return { ok: false, error: 'wrong staff number or code' }; }
   if (r.off) return { ok: false, error: 'code disabled' };
   if (r.exp && Date.now() > Date.parse(String(r.exp).slice(0, 10) + 'T23:59:59Z')) return { ok: false, error: 'code expired', exp: r.exp };   // exp = 到期日（试用 / 年费）；没有 exp = 永久
-  const pr = PropertiesService.getScriptProperties(), k = 'licdev_' + staff; let D = []; try { D = JSON.parse(pr.getProperty(k) || '[]'); } catch (e) {}
+  const pr = PropertiesService.getScriptProperties(), k = 'licdev_' + lk; let D = []; try { D = JSON.parse(pr.getProperty(k) || '[]'); } catch (e) {}
   if (D.indexOf(dev) < 0) { if (D.length >= (r.max || 2)) return { ok: false, error: 'too many devices (max ' + (r.max || 2) + ')' }; D.push(dev); pr.setProperty(k, JSON.stringify(D)); }
   if (p.check) return { ok: true, ed: r.ed || 'pro', exp: r.exp || '' };
   const html = ghRawText_('clock/app.html'); if (!/<html/i.test(html)) return { ok: false, error: 'app unavailable' };
@@ -1692,6 +1694,8 @@ function clockApp_(p) {
 const TRIAL_DAYS = 30, TRIAL_MAX_DAY = 40, TRIAL_NOTIFY = 'b777studio@gmail.com';
 function clockTrial_(p) {
   const staff = String(p.staff || '').trim().toUpperCase().replace(/\s+/g, ''), name = String(p.name || '').trim().slice(0, 60), email = String(p.email || '').trim().toLowerCase().slice(0, 100);
+  const air = String(p.air || 'EK').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+  if (!/^[A-Z0-9]{2,3}$/.test(air)) return { ok: false, error: 'bad airline' };
   if (!/^[A-Z0-9]{3,12}$/.test(staff)) return { ok: false, error: 'bad staff number' };
   if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) return { ok: false, error: 'bad email' };
   if (!name) return { ok: false, error: 'name missing' };
@@ -1701,17 +1705,18 @@ function clockTrial_(p) {
     if (n >= TRIAL_MAX_DAY) return { ok: false, error: 'too many trials today, try tomorrow' };
     const g = gh_('get', 'lic/licences.json'); if (!g || g.code !== 200 || !g.j || !g.j.content) return { ok: false, error: 'licence list unavailable' };
     const L = JSON.parse(Utilities.newBlob(Utilities.base64Decode(g.j.content)).getDataAsString('UTF-8'));
-    if (L[staff]) return { ok: false, error: 'already has a code' };
+    if (licKey_(L, air, staff)) return { ok: false, error: 'already has a code' };
+    const key = air + ':' + staff;
     const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 12; i++) c += AB.charAt(Math.floor(Math.random() * AB.length));
     c = c.replace(/(.{4})(?=.)/g, '$1-');
     const exp = Utilities.formatDate(new Date(Date.now() + TRIAL_DAYS * 864e5), 'UTC', 'yyyy-MM-dd');
-    L[staff] = { c: c, ed: 'pro', max: 2, off: 0, n: name, e: email, t: today, exp: exp, trial: 1, self: 1 };
-    const put = gh_('put', 'lic/licences.json', { message: 'trial ' + staff, content: Utilities.base64Encode(JSON.stringify(L, null, 1) + '\n', Utilities.Charset.UTF_8), sha: g.j.sha });
+    L[key] = { c: c, ed: 'pro', max: 2, off: 0, n: name, e: email, t: today, exp: exp, trial: 1, self: 1 };
+    const put = gh_('put', 'lic/licences.json', { message: 'trial ' + key, content: Utilities.base64Encode(JSON.stringify(L, null, 1) + '\n', Utilities.Charset.UTF_8), sha: g.j.sha });
     if (!put || (put.code !== 200 && put.code !== 201)) return { ok: false, error: 'could not save, try again' };
     pr.setProperty(ck, String(n + 1));
     CacheService.getScriptCache().remove('lic');   // 马上能用，不等 5 分钟缓存
-    try { GmailApp.sendEmail(TRIAL_NOTIFY, 'CrewDeck: new free trial ' + staff, 'Staff number: ' + staff + '\nName: ' + name + '\nEmail: ' + email + '\nCode: ' + c + '\nExpires: ' + exp + '\n'); } catch (e) {}
-    return { ok: true, staff: staff, code: c, exp: exp };
+    try { GmailApp.sendEmail(TRIAL_NOTIFY, 'CrewDeck: new free trial ' + key, 'Airline: ' + air + '\nStaff number: ' + staff + '\nName: ' + name + '\nEmail: ' + email + '\nCode: ' + c + '\nExpires: ' + exp + '\n'); } catch (e) {}
+    return { ok: true, air: air, staff: staff, code: c, exp: exp };
   } finally { lock.releaseLock(); }
 }
 
