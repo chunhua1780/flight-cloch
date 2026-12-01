@@ -166,9 +166,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   }
   function _api() {
     _api = _asyncToGenerator(_regenerator().m(function _callee2(url, opt) {
-      var t, e, r, _e;
+      var t, e, r, _e, m, j, _t;
       return _regenerator().w(function (_context2) {
-        while (1) switch (_context2.n) {
+        while (1) switch (_context2.p = _context2.n) {
           case 0:
             t = token();
             if (t) {
@@ -198,14 +198,39 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             throw _e;
           case 3:
             if (r.ok) {
-              _context2.n = 4;
+              _context2.n = 10;
               break;
             }
-            throw new Error('Google Drive ' + r.status);
-          case 4:
+            m = '';
+            _context2.p = 4;
+            _context2.n = 5;
+            return r.json();
+          case 5:
+            j = _context2.v;
+            m = (j.error && (j.error.message || '')) + ' ' + JSON.stringify(j.error && j.error.errors || '');
+            _context2.n = 7;
+            break;
+          case 6:
+            _context2.p = 6;
+            _t = _context2.v;
+          case 7:
+            if (!/accessNotConfigured|has not been used|is disabled|SERVICE_DISABLED/i.test(m)) {
+              _context2.n = 8;
+              break;
+            }
+            throw new Error('Google Drive API is not enabled in the CrewDeck Google Cloud project (APIs & Services → Library → Google Drive API → Enable)');
+          case 8:
+            if (!/insufficient|scope/i.test(m)) {
+              _context2.n = 9;
+              break;
+            }
+            throw new Error('Google Drive permission was not given — sign out, sign in again and tick the Google Drive box');
+          case 9:
+            throw new Error('Google Drive ' + r.status + (m.trim() ? ': ' + m.trim().slice(0, 160) : ''));
+          case 10:
             return _context2.a(2, r);
         }
-      }, _callee2);
+      }, _callee2, null, [[4, 6]]);
     }));
     return _api.apply(this, arguments);
   }
@@ -246,7 +271,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   }
   function _get() {
     _get = _asyncToGenerator(_regenerator().m(function _callee4(name) {
-      var id, _t;
+      var id, _t2;
       return _regenerator().w(function (_context4) {
         while (1) switch (_context4.p = _context4.n) {
           case 0:
@@ -270,15 +295,15 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             return _context4.a(2, _context4.v);
           case 5:
             _context4.p = 5;
-            _t = _context4.v;
-            if (!/404/.test(_t.message)) {
+            _t2 = _context4.v;
+            if (!/404/.test(_t2.message)) {
               _context4.n = 6;
               break;
             }
             LS('fid.' + name, null);
             return _context4.a(2, null);
           case 6:
-            throw _t;
+            throw _t2;
           case 7:
             return _context4.a(2);
         }
@@ -368,26 +393,26 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   }
   function _lbsync() {
     _lbsync = _asyncToGenerator(_regenerator().m(function _callee6(j) {
-      var D, R, out, _t2;
+      var D, R, out, _t3;
       return _regenerator().w(function (_context6) {
         while (1) switch (_context6.n) {
           case 0:
             _context6.n = 1;
             return get('logbook.json');
           case 1:
-            _t2 = _context6.v;
-            if (_t2) {
+            _t3 = _context6.v;
+            if (_t3) {
               _context6.n = 2;
               break;
             }
-            _t2 = {
+            _t3 = {
               v: 1,
               rows: {},
               set: null,
               setU: 0
             };
           case 2:
-            D = _t2;
+            D = _t3;
             R = D.rows || {};
             (j.entries || []).forEach(function (e) {
               if (!e || !e.k) return;

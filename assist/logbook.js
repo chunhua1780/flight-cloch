@@ -15,6 +15,7 @@
   if (!SET.bf) SET.bf = {};
   const save = () => { sv(KEY, LB); cloudSoon(); }, saveSet = () => { sv(SKEY, SET); cloudSoon(); };
   // ---------- 云端（你 Google Drive 里的表格，经自己的 Apps Script）：改了就自动同步，新设备打开就下载 ----------
+  let cloudErr = '';
   let SY = ld('fa.lbsync', { h: {}, setH: '', setU: 0, at: 0, url: '' }), cloudT = 0, cloudBusy = false, cloudMsg = '';
   const hsh = x => { const t = JSON.stringify(x); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return String(h >>> 0); };
   const strip = e => { const o = Object.assign({}, e); delete o.u; return o; };
@@ -55,10 +56,10 @@
       sv(KEY, LB); sv('fa.lbsync', SY); cloudMsg = 'ok'; chip(); if (IMP && LB.length) { sv('fa.lbimp', IMP); IMP = null; }
       if ($('lb').classList.contains('open') && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#lb-pg'))) render();
       if (!quiet) toast('☁️ ' + T('已保存到云端', 'Saved to the cloud') + '（' + LB.length + '）', 2500);
-    } catch (e) { cloudMsg = e && e.code === 'reauth' ? 'reauth' : 'err'; chip(); if (!quiet) toast('⚠️ ' + (cloudMsg === 'reauth' ? T('Google 登录过期了：点「☁️」重新连接', 'Google sign-in expired — tap ☁️ to reconnect') : T('没连上云端，回头会再试', 'Could not reach the cloud — will retry'))); }
+    } catch (e) { cloudMsg = e && e.code === 'reauth' ? 'reauth' : 'err'; cloudErr = (e && e.message) || ''; chip(); if (!quiet) toast('⚠️ ' + (cloudMsg === 'reauth' ? T('Google 登录过期了：点「☁️」重新连接', 'Google sign-in expired — tap ☁️ to reconnect') : (useGD && cloudErr ? cloudErr : T('没连上云端，回头会再试', 'Could not reach the cloud — will retry'))), 9000); }
     finally { cloudBusy = false; }
   }
-  const cloudTip = () => cloudMsg === 'reauth' ? T('点这里重新连接 Google', 'Tap to reconnect Google') : ({ old: T('后台是旧版：请用新的 Code.gs 更新并重新部署', 'Backend is old — update Code.gs and redeploy'), auth: T('后台还没授权建表格：Apps Script 里选 setupLogbook → 运行 → 允许', 'Authorise the backend: run setupLogbook in Apps Script'), err: T('同步没成功，回头会自动再试', 'Sync failed — will retry'), off: T('离线：有网时自动同步', 'Offline — syncs when online'), nokey: T('这台设备还没填后台口令', 'No backend password on this device') }[cloudMsg] || '');
+  const cloudTip = () => cloudMsg === 'reauth' ? T('点这里重新连接 Google', 'Tap to reconnect Google') : cloudMsg === 'err' && cloudErr ? cloudErr.slice(0, 120) : ({ old: T('后台是旧版：请用新的 Code.gs 更新并重新部署', 'Backend is old — update Code.gs and redeploy'), auth: T('后台还没授权建表格：Apps Script 里选 setupLogbook → 运行 → 允许', 'Authorise the backend: run setupLogbook in Apps Script'), err: T('同步没成功，回头会自动再试', 'Sync failed — will retry'), off: T('离线：有网时自动同步', 'Offline — syncs when online'), nokey: T('这台设备还没填后台口令', 'No backend password on this device') }[cloudMsg] || '');
   function chip() {
     const c = document.getElementById('lb-cloud'); if (!c) return;
     const t = SY.at ? z2(new Date(SY.at).getUTCHours()) + ':' + z2(new Date(SY.at).getUTCMinutes()) + 'Z' : '';

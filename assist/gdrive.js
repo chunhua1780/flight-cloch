@@ -51,7 +51,12 @@
     opt = opt || {}; opt.headers = Object.assign({ Authorization: 'Bearer ' + t }, opt.headers || {});
     const r = await fetch(url, opt);
     if (r.status === 401) { tok = null; LS('tok', null); const e = new Error('Google sign-in expired'); e.code = 'reauth'; throw e; }
-    if (!r.ok) throw new Error('Google Drive ' + r.status);
+    if (!r.ok) {   // 把谷歌说的原因翻成人话
+      let m = ''; try { const j = await r.json(); m = (j.error && (j.error.message || '')) + ' ' + JSON.stringify((j.error && j.error.errors) || ''); } catch (e) {}
+      if (/accessNotConfigured|has not been used|is disabled|SERVICE_DISABLED/i.test(m)) throw new Error('Google Drive API is not enabled in the CrewDeck Google Cloud project (APIs & Services → Library → Google Drive API → Enable)');
+      if (/insufficient|scope/i.test(m)) throw new Error('Google Drive permission was not given — sign out, sign in again and tick the Google Drive box');
+      throw new Error('Google Drive ' + r.status + (m.trim() ? ': ' + m.trim().slice(0, 160) : ''));
+    }
     return r;
   }
   async function fileId(name) {
