@@ -316,7 +316,7 @@
     sync() { if (typeof S !== 'undefined' && S.ofp) { const e = fromOfp(); if (e) adsb(e, true); } },   // OFP 载入 / 确认起飞时间后调用
     cloud() { if (cloudMsg === 'reauth' && window.GD) GD.reconnect().then(() => cloud(false), () => {}); else cloud(false); },
     // 用 Google 登录：必须在点按钮时调用（谷歌的窗口才不会被拦）
-    gIn() { GD.signIn().then(u => { toast('✅ ' + T('已登录 ', 'Signed in as ') + u.email, 3000); SY.at = 0; sv('fa.lbsync', SY); render(); cloud(false); }, e => toast('⚠️ ' + e.message, 4000)); },
+    gIn() { GD.signIn().then(u => { toast('✅ ' + T('已登录 ', 'Signed in as ') + u.email, 3000); if (window.acctSync) acctSync(); SY.at = 0; sv('fa.lbsync', SY); render(); cloud(false); }, e => toast('⚠️ ' + e.message, 4000)); },
     autoOff() { if (!confirm(T('关闭自动记录本？以后的航班不会再自动记录（已经记下的都保留）。', 'Turn off the automatic logbook? Future flights won\'t be logged automatically (existing records stay).'))) return;
       fetch('https://crewdeck.app/api/auto/off', { method: 'POST', headers: { Authorization: 'Bearer ' + GD.token() } }).then(r => r.json()).then(j => { AUTO = j; render(); toast(T('已关闭', 'Turned off'), 2500); }).catch(e => toast('⚠️ ' + e.message)); },
     // 桌面上的 Logbook App 和 Safari 不共用存储：复制链接，到 App 的设置里粘贴

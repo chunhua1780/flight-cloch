@@ -46,7 +46,7 @@
     const j = await r.json(); if (!j.email) throw new Error('No Google account');
     const u = { email: j.email, name: j.name || '', pic: j.picture || '' }; LS('user', JSON.stringify(u)); return u;
   }
-  function signOut() { client = null; LS('cal', null); try { if (tok && window.google && google.accounts) google.accounts.oauth2.revoke(tok, () => {}); } catch (e) {} tok = null; tokExp = 0; ['tok', 'user', 'fid.logbook.json'].forEach(k => LS(k, null)); }
+  function signOut() { client = null; LS('cal', null); LS('linked', null); try { if (tok && window.google && google.accounts) google.accounts.oauth2.revoke(tok, () => {}); } catch (e) {} tok = null; tokExp = 0; ['tok', 'user', 'fid.logbook.json'].forEach(k => LS(k, null)); }
   // 后台同步时用：令牌一小时过期；过期了不弹窗（会被拦），返回 null，界面上提示「点一下重新连接 Google」
   function token() { return tok && tokExp > Date.now() + 60e3 ? tok : null; }
   const need = () => !!user() && !token();
@@ -135,7 +135,13 @@
   }
   // 和后台 roster 一样：记录本的执勤统计、模拟机自动记录用
   async function roster(days) { const now = Date.now(); return (await events(now - (days || 400) * 864e5, now + 40 * 864e5)).map(e => ({ t: e.title, s: Date.parse(e.start), e: Date.parse(e.end), a: e.allDay ? 1 : 0, k: e.kind })); }
-  window.GD = { on: !!CLIENT_ID, user, signIn, signOut, token, need, get, put, lbsync, preload, reconnect: () => ask(''), calOn, connectCal, events, roster };
+  // 我的账号（crewdeck.app）：谷歌登录一次，所有设备自动连上自己的后台
+  async function me() { const t = token(); if (!t) return null; const r = await fetch('https://crewdeck.app/api/me', { headers: { Authorization: 'Bearer ' + t } }); return r.ok ? r.json() : null; }
+  async function link(be) { const t = token(); if (!t || !be || !be.url || !be.key) return false; const sig = (user() || {}).email + '|' + be.url + '|' + be.key;
+    if (LS('linked') === sig) return true;
+    const r = await fetch('https://crewdeck.app/api/me/link', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ be }) });
+    const j = await r.json().catch(() => ({})); if (j.ok) LS('linked', sig); return !!j.ok; }
+  window.GD = { on: !!CLIENT_ID, user, signIn, signOut, token, need, get, put, lbsync, preload, reconnect: () => ask(''), calOn, connectCal, events, roster, me, link };
   // 打开 App 就先把谷歌登录程序准备好（没用后台口令的设备才需要）
   if (CLIENT_ID) { if (document.readyState === 'complete') setTimeout(preload, 500); else window.addEventListener('load', () => setTimeout(preload, 500)); }
 })();

@@ -624,7 +624,8 @@ $('b-lang').onclick = () => setLang({ zh: 'en', en: 'both', both: 'zh' }[LANG]);
 // 顶部「用 Google 登录」：没有后台口令的设备才显示；登录后记录本存在自己的 Google Drive，iPad 和手机同步
 function gBtn() {
   const b = $('b-g'); if (!b) return;
-  if (!window.GD || !GD.on || lsGet('key')) { b.style.display = 'none'; return; }
+  if (!window.GD || !GD.on) { b.style.display = 'none'; return; }
+  if (lsGet('key') && GD.user() && !GD.need()) { b.style.display = 'none'; return; }   // 有口令、也登录了谷歌：不用再显示
   const u = GD.user(); b.style.display = '';
   if (!u) { b.className = 'btn sm gbtn'; b.innerHTML = '<span class="g">G</span>' + th('用 Google 登录', 'Sign in with Google'); b.title = ''; }
   else if (GD.need()) { b.className = 'btn sm gbtn warn'; b.innerHTML = '<span class="g">G</span>' + th('重新连接', 'Reconnect'); b.title = u.email; }
@@ -632,11 +633,20 @@ function gBtn() {
 }
 $('b-g').onclick = () => {
   const u = GD.user();
-  if (!u) { GD.signIn().then(x => { toast('✅ ' + th('已登录 ', 'Signed in as ') + esc(x.email) + ' · ' + th('记录本同步中…', 'syncing logbook…'), 3500); gBtn(); try { LBK.cloud(); } catch (e) {} }, e => { toast('⚠️ ' + esc(e.message), 6000); gBtn(); }); return; }
-  if (GD.need()) { GD.reconnect().then(() => { gBtn(); try { LBK.cloud(); } catch (e) {} }, e => toast('⚠️ ' + esc(e.message), 6000)); return; }
+  if (!u) { GD.signIn().then(x => { toast('✅ ' + th('已登录 ', 'Signed in as ') + esc(x.email), 3500); gBtn(); acctSync().then(() => { try { LBK.cloud(); } catch (e) {} }); }, e => { toast('⚠️ ' + esc(e.message), 6000); gBtn(); }); return; }
+  if (GD.need()) { GD.reconnect().then(() => { gBtn(); acctSync(); try { LBK.cloud(); } catch (e) {} }, e => toast('⚠️ ' + esc(e.message), 6000)); return; }
   if (confirm(tt('退出 Google（' + u.email + '）？记录本还留在这台设备和你的 Google Drive 里。', 'Sign out of Google (' + u.email + ')? Your logbook stays on this device and in your Google Drive.'))) { GD.signOut(); gBtn(); }
 };
 gBtn(); setInterval(gBtn, 30000);
+// 谷歌账号 ↔ 自己的后台：登录一次，别的设备自动连上
+async function acctSync() {
+  if (!window.GD || !GD.on || !GD.token()) return;
+  try {
+    if (lsGet('key')) { if (await GD.link({ url: clockUrl(), key: lsGet('key') })) gBtn(); return; }
+    const j = await GD.me(); if (j && j.be && j.be.key) { lsSet('key', j.be.key); lsSet('clock', j.be.url); toast('✅ ' + th('已自动连上你的后台和记录本', 'Connected to your backend and logbook'), 3500); setTimeout(() => location.reload(), 1200); }
+  } catch (e) {}
+}
+setTimeout(acctSync, 2500); setInterval(acctSync, 10 * 60e3);
 (function () { const h = new URLSearchParams(location.hash.slice(1)), v = h.get('cd-auto'); if (!v) return;
   history.replaceState(null, '', location.pathname + location.search);
   setTimeout(() => toast(v === 'on' ? '⚡ ' + th('自动记录本已开启：以后每一班都会自动记下', 'Automatic logbook is on: every flight will be logged for you') : '⚠️ ' + th('自动记录本没有开启，请再试一次', 'Automatic logbook was not turned on — please try again'), 6000), 1500); })();
@@ -1770,7 +1780,7 @@ function setFix(fx) {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v130';
+const APPV = 'v131';
 // 产品版（卖给别的飞行员）：用他自己的后台；面试题库等只给我自己的功能隐藏
 const PRO = window.__ED === 'pro' || lsGet('ed') === 'pro'; if (PRO) document.documentElement.classList.add('pro');
 const DEF_CLOCK = PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';

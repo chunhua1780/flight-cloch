@@ -29,6 +29,14 @@ async function lbAdsb(e) {
 async function lbAutoAdsb() { const now = Date.now(); let n = 0;
   for (const e of LBK.filter(x => !x.sim && x.std > now - 3 * 864e5 && now > (x.ldg || 0) + 20 * MIN && ['to', 'ldg', 'offB', 'onB'].some(f => !x.src || (LBRK[x.src[f]] || 0) < 2)).slice(0, 4)) { if (await lbAdsb(e)) n++; }
   return n; }
+// 谷歌账号 ↔ 自己的后台：有口令就存到账号；没口令就从账号拿（登录一次，所有设备自动连上）
+async function acctSync() {
+  if (!window.GD || !GD.on || !GD.token()) return false;
+  try { if (ls('key')) { await GD.link({ url: API, key: ls('key') }); return false; }
+    const j = await GD.me(); if (j && j.be && j.be.key) { ls('key', j.be.key); ls('api', j.be.url); setTimeout(() => location.reload(), 800); return true; } } catch (e) {}
+  return false;
+}
+setTimeout(acctSync, 3000);
 async function lbSync() {
   // 没有自己的后台、但用 Google 登录了：记录本存在自己的 Google Drive（和 iPad 同一份）
   const useGD = !ls('key') && window.GD && GD.on && GD.user();
@@ -113,7 +121,7 @@ async function openLog() {
       + (LBV === 'mon' ? lbTable(S, LBM) : LBV !== 'tab' ? LBSTATS.html(LBK, { roster: (() => { try { return JSON.parse(ls('roster') || '[]'); } catch (e) { return []; } })(), lang: LANG === 'en' ? 'en' : 'zh', bfBlk: (S.bf || {}).block || 0, bfLdg: ((S.bf || {}).ldD || 0) + ((S.bf || {}).ldNn || 0) }) :
       lbTable(S)) + '<div class="ok" style="font-size:12px">' + XS('表格可以左右滑动（手机横过来看更舒服）。点时刻可以改（UTC，4 位）。P = 计划、E = 估算、A = ADS-B、✎ = 手改；等级高的为准（手改 > ADS-B > 估算 > 计划），同一等级用最后改的。导出、承前数据、个人信息在 iPad 记录本里设置，这里自动同步。', 'Tap a time to edit (UTC). P = planned. Export and settings are on the iPad.') + '</div>';
     $('lb-x').onclick = () => { sh.style.display = 'none'; draw(); };
-    if ($('lb-gi')) $('lb-gi').onclick = () => { (GD.user() ? GD.reconnect() : GD.signIn()).then(() => { lbMsg = '⏳ ' + XS('同步中…', 'Syncing…'); paint(); return lbSync(); }, e => { lbMsg = '⚠️ ' + e.message; }).then(paint); };
+    if ($('lb-gi')) $('lb-gi').onclick = () => { (GD.user() ? GD.reconnect() : GD.signIn()).then(() => acctSync()).then(got => { if (got) { lbMsg = '✅ ' + XS('已连上你的后台', 'Connected to your backend'); paint(); return; } lbMsg = '⏳ ' + XS('同步中…', 'Syncing…'); paint(); return lbSync(); }, e => { lbMsg = '⚠️ ' + e.message; }).then(paint); };
     if ($('lb-go')) $('lb-go').onclick = () => { if (confirm(XS('退出 Google？（记录还在手机和你的 Google Drive 里）', 'Sign out of Google? (records stay on the phone and in your Google Drive)') + '\n' + GD.user().email)) { GD.signOut(); paint(); } };
     $('lb-a').onclick = async () => { lbMsg = '⏳ ' + XS('取 ADS-B 起降时间…', 'Loading ADS-B times…'); paint(); let n = 0; for (const e of LBK.filter(x => !x.sim && x.std > Date.now() - 7 * 864e5)) { if (await lbAdsb(e)) n++; } lbMsg = n ? '✅ ' + XS('更新了 ' + n + ' 条（手改的不动）', n + ' updated (edited times kept)') : XS('没有新的 ADS-B 时间', 'No new ADS-B times'); paint(); lbSync().then(paint); };
     sh.querySelectorAll('[data-lbm]').forEach(b => b.onclick = () => { const [y, m] = LBM.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + +b.dataset.lbm, 1)); LBM = d.toISOString().slice(0, 7); paint(); });

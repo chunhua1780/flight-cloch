@@ -139,60 +139,116 @@ function _lbAutoAdsb() {
   }));
   return _lbAutoAdsb.apply(this, arguments);
 }
+function acctSync() {
+  return _acctSync.apply(this, arguments);
+}
+function _acctSync() {
+  _acctSync = _asyncToGenerator(_regenerator().m(function _callee3() {
+    var j, _t2;
+    return _regenerator().w(function (_context3) {
+      while (1) switch (_context3.p = _context3.n) {
+        case 0:
+          if (!(!window.GD || !GD.on || !GD.token())) {
+            _context3.n = 1;
+            break;
+          }
+          return _context3.a(2, false);
+        case 1:
+          _context3.p = 1;
+          if (!ls('key')) {
+            _context3.n = 3;
+            break;
+          }
+          _context3.n = 2;
+          return GD.link({
+            url: API,
+            key: ls('key')
+          });
+        case 2:
+          return _context3.a(2, false);
+        case 3:
+          _context3.n = 4;
+          return GD.me();
+        case 4:
+          j = _context3.v;
+          if (!(j && j.be && j.be.key)) {
+            _context3.n = 5;
+            break;
+          }
+          ls('key', j.be.key);
+          ls('api', j.be.url);
+          setTimeout(function () {
+            return location.reload();
+          }, 800);
+          return _context3.a(2, true);
+        case 5:
+          _context3.n = 7;
+          break;
+        case 6:
+          _context3.p = 6;
+          _t2 = _context3.v;
+        case 7:
+          return _context3.a(2, false);
+      }
+    }, _callee3, null, [[1, 6]]);
+  }));
+  return _acctSync.apply(this, arguments);
+}
+setTimeout(acctSync, 3000);
 function lbSync() {
   return _lbSync.apply(this, arguments);
 }
 function _lbSync() {
-  _lbSync = _asyncToGenerator(_regenerator().m(function _callee3() {
-    var useGD, rr, send, j, _t2, _t3, _t4, _t5;
-    return _regenerator().w(function (_context3) {
-      while (1) switch (_context3.p = _context3.n) {
+  _lbSync = _asyncToGenerator(_regenerator().m(function _callee4() {
+    var useGD, rr, send, j, _t3, _t4, _t5, _t6;
+    return _regenerator().w(function (_context4) {
+      while (1) switch (_context4.p = _context4.n) {
         case 0:
           useGD = !ls('key') && window.GD && GD.on && GD.user();
           if (!(!navigator.onLine || !ls('key') && !useGD)) {
-            _context3.n = 1;
+            _context4.n = 1;
             break;
           }
           lbMsg = '📵 ' + (navigator.onLine ? X('还没连云端：点「G 登录」用 Google 账户同步', 'Not connected — tap “G Sign in” to sync with Google') : X('离线：显示手机里保存的记录，改动有网时再同步', 'Offline — showing saved records; changes sync when online'));
-          return _context3.a(2);
+          return _context4.a(2);
         case 1:
           if (!(useGD && GD.need())) {
-            _context3.n = 2;
+            _context4.n = 2;
             break;
           }
           lbMsg = '🔑 ' + X('Google 登录过期了：点「G 登录」重新连接', 'Google sign-in expired — tap “G Sign in” to reconnect');
-          return _context3.a(2);
+          return _context4.a(2);
         case 2:
           if (useGD) {
-            _context3.n = 6;
+            _context4.n = 6;
             break;
           }
-          _context3.p = 3;
-          _context3.n = 4;
+          _context4.p = 3;
+          _context4.n = 4;
           return lbAutoAdsb();
         case 4:
-          _context3.n = 6;
+          _context4.n = 6;
           break;
         case 5:
-          _context3.p = 5;
-          _t2 = _context3.v;
+          _context4.p = 5;
+          _t3 = _context4.v;
         case 6:
           if (useGD) {
-            _context3.n = 11;
+            _context4.n = 11;
             break;
           }
-          _context3.p = 7;
+          _context4.p = 7;
           if (!(Date.now() - +(ls('rosterT') || 0) > 6 * 36e5)) {
-            _context3.n = 9;
+            _context4.n = 9;
             break;
           }
-          _context3.n = 8;
+          _context4.n = 8;
           return postK({
             action: 'roster',
             days: 400
           });
         case 8:
-          rr = _context3.v;
+          rr = _context4.v;
           if (rr && rr.ok) {
             ls('roster', JSON.stringify(rr.ev));
             ls('rosterT', String(Date.now()));
@@ -203,30 +259,30 @@ function _lbSync() {
             });
           }
         case 9:
-          _context3.n = 11;
+          _context4.n = 11;
           break;
         case 10:
-          _context3.p = 10;
-          _t3 = _context3.v;
+          _context4.p = 10;
+          _t4 = _context4.v;
         case 11:
           send = Object.keys(LBQ).map(function (k) {
             return LBQ[k];
           });
-          _context3.p = 12;
+          _context4.p = 12;
           if (!useGD) {
-            _context3.n = 14;
+            _context4.n = 14;
             break;
           }
-          _context3.n = 13;
+          _context4.n = 13;
           return GD.lbsync({
             entries: send
           });
         case 13:
-          _t4 = _context3.v;
-          _context3.n = 16;
+          _t5 = _context4.v;
+          _context4.n = 16;
           break;
         case 14:
-          _context3.n = 15;
+          _context4.n = 15;
           return postK({
             action: 'lbsync',
             entries: send,
@@ -235,25 +291,25 @@ function _lbSync() {
             table: null
           });
         case 15:
-          _t4 = _context3.v;
+          _t5 = _context4.v;
         case 16:
-          j = _t4;
-          _context3.n = 18;
+          j = _t5;
+          _context4.n = 18;
           break;
         case 17:
-          _context3.p = 17;
-          _t5 = _context3.v;
+          _context4.p = 17;
+          _t6 = _context4.v;
           j = {
             ok: false,
-            error: _t5.message
+            error: _t6.message
           };
         case 18:
           if (!(!j || !j.ok)) {
-            _context3.n = 19;
+            _context4.n = 19;
             break;
           }
           lbMsg = '⚠️ ' + (j && j.error || '?');
-          return _context3.a(2);
+          return _context4.a(2);
         case 19:
           LBQ = {};
           LBK = (j.entries || []).filter(function (e) {
@@ -265,9 +321,9 @@ function _lbSync() {
           lbSave();
           lbMsg = '✅ ' + XS('已同步 ' + LBK.length + ' 条', 'Synced ' + LBK.length + ' entries');
         case 20:
-          return _context3.a(2);
+          return _context4.a(2);
       }
-    }, _callee3, null, [[12, 17], [7, 10], [3, 5]]);
+    }, _callee4, null, [[12, 17], [7, 10], [3, 5]]);
   }));
   return _lbSync.apply(this, arguments);
 }
@@ -517,10 +573,10 @@ function openLog() {
   return _openLog.apply(this, arguments);
 }
 function _openLog() {
-  _openLog = _asyncToGenerator(_regenerator().m(function _callee6() {
-    var sh, _paint, _t6;
-    return _regenerator().w(function (_context6) {
-      while (1) switch (_context6.p = _context6.n) {
+  _openLog = _asyncToGenerator(_regenerator().m(function _callee7() {
+    var sh, _paint, _t7;
+    return _regenerator().w(function (_context7) {
+      while (1) switch (_context7.p = _context7.n) {
         case 0:
           sh = $('sheet');
           sh.style.display = 'block';
@@ -553,6 +609,13 @@ function _openLog() {
             };
             if ($('lb-gi')) $('lb-gi').onclick = function () {
               (GD.user() ? GD.reconnect() : GD.signIn()).then(function () {
+                return acctSync();
+              }).then(function (got) {
+                if (got) {
+                  lbMsg = '✅ ' + XS('已连上你的后台', 'Connected to your backend');
+                  _paint();
+                  return;
+                }
                 lbMsg = '⏳ ' + XS('同步中…', 'Syncing…');
                 _paint();
                 return lbSync();
@@ -566,10 +629,10 @@ function _openLog() {
                 _paint();
               }
             };
-            $('lb-a').onclick = _asyncToGenerator(_regenerator().m(function _callee4() {
+            $('lb-a').onclick = _asyncToGenerator(_regenerator().m(function _callee5() {
               var n, _iterator2, _step2, e;
-              return _regenerator().w(function (_context4) {
-                while (1) switch (_context4.n) {
+              return _regenerator().w(function (_context5) {
+                while (1) switch (_context5.n) {
                   case 0:
                     lbMsg = '⏳ ' + XS('取 ADS-B 起降时间…', 'Loading ADS-B times…');
                     _paint();
@@ -579,29 +642,29 @@ function _openLog() {
                     }));
                   case 1:
                     if ((_step2 = _iterator2()).done) {
-                      _context4.n = 4;
+                      _context5.n = 4;
                       break;
                     }
                     e = _step2.value;
-                    _context4.n = 2;
+                    _context5.n = 2;
                     return lbAdsb(e);
                   case 2:
-                    if (!_context4.v) {
-                      _context4.n = 3;
+                    if (!_context5.v) {
+                      _context5.n = 3;
                       break;
                     }
                     n++;
                   case 3:
-                    _context4.n = 1;
+                    _context5.n = 1;
                     break;
                   case 4:
                     lbMsg = n ? '✅ ' + XS('更新了 ' + n + ' 条（手改的不动）', n + ' updated (edited times kept)') : XS('没有新的 ADS-B 时间', 'No new ADS-B times');
                     _paint();
                     lbSync().then(_paint);
                   case 5:
-                    return _context4.a(2);
+                    return _context5.a(2);
                 }
-              }, _callee4);
+              }, _callee5);
             }));
             sh.querySelectorAll('[data-lbm]').forEach(function (b) {
               return b.onclick = function () {
@@ -633,21 +696,21 @@ function _openLog() {
               lbSync().then(_paint);
             };
             sh.querySelectorAll('td.lbt').forEach(function (el) {
-              return el.onclick = _asyncToGenerator(_regenerator().m(function _callee5() {
+              return el.onclick = _asyncToGenerator(_regenerator().m(function _callee6() {
                 var k, f, e, v, ref, d0, y;
-                return _regenerator().w(function (_context5) {
-                  while (1) switch (_context5.n) {
+                return _regenerator().w(function (_context6) {
+                  while (1) switch (_context6.n) {
                     case 0:
                       k = el.dataset.k, f = el.dataset.f, e = LBK.find(function (x) {
                         return x.k === k;
                       });
                       if (e) {
-                        _context5.n = 1;
+                        _context6.n = 1;
                         break;
                       }
-                      return _context5.a(2);
+                      return _context6.a(2);
                     case 1:
-                      _context5.n = 2;
+                      _context6.n = 2;
                       return askT(e.flt + ' ' + {
                         offB: XS('撤轮挡', 'OFF'),
                         to: XS('起飞', 'T/O'),
@@ -655,12 +718,12 @@ function _openLog() {
                         onB: XS('挡轮挡', 'ON')
                       }[f] + ' (UTC hhmm)', e[f] ? hmZ(e[f]) : '');
                     case 2:
-                      v = _context5.v;
+                      v = _context6.v;
                       if (!(v === null || !/^\d{4}$/.test(v.trim()))) {
-                        _context5.n = 3;
+                        _context6.n = 3;
                         break;
                       }
-                      return _context5.a(2);
+                      return _context6.a(2);
                     case 3:
                       ref = e[f] || e.std || e.date, d0 = Date.UTC(new Date(ref).getUTCFullYear(), new Date(ref).getUTCMonth(), new Date(ref).getUTCDate()) + (+v.slice(0, 2) * 60 + +v.slice(2)) * MIN;
                       y = JSON.parse(JSON.stringify(e));
@@ -673,30 +736,30 @@ function _openLog() {
                       _paint();
                       lbSync().then(_paint);
                     case 4:
-                      return _context5.a(2);
+                      return _context6.a(2);
                   }
-                }, _callee5);
+                }, _callee6);
               }));
             });
           };
           lbMsg = '⏳ ' + XS('同步中…', 'Syncing…');
           _paint();
-          _context6.p = 1;
-          _context6.n = 2;
+          _context7.p = 1;
+          _context7.n = 2;
           return lbSync();
         case 2:
-          _context6.n = 4;
+          _context7.n = 4;
           break;
         case 3:
-          _context6.p = 3;
-          _t6 = _context6.v;
-          lbMsg = '⚠️ ' + _t6.message;
+          _context7.p = 3;
+          _t7 = _context7.v;
+          lbMsg = '⚠️ ' + _t7.message;
         case 4:
           _paint();
         case 5:
-          return _context6.a(2);
+          return _context7.a(2);
       }
-    }, _callee6, null, [[1, 3]]);
+    }, _callee7, null, [[1, 3]]);
   }));
   return _openLog.apply(this, arguments);
 }

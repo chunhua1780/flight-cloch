@@ -156,6 +156,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   function signOut() {
     client = null;
     LS('cal', null);
+    LS('linked', null);
     try {
       if (tok && window.google && google.accounts) google.accounts.oauth2.revoke(tok, function () {});
     } catch (e) {}
@@ -625,6 +626,85 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     }));
     return _roster.apply(this, arguments);
   }
+  function me() {
+    return _me.apply(this, arguments);
+  }
+  function _me() {
+    _me = _asyncToGenerator(_regenerator().m(function _callee0() {
+      var t, r;
+      return _regenerator().w(function (_context0) {
+        while (1) switch (_context0.n) {
+          case 0:
+            t = token();
+            if (t) {
+              _context0.n = 1;
+              break;
+            }
+            return _context0.a(2, null);
+          case 1:
+            _context0.n = 2;
+            return fetch('https://crewdeck.app/api/me', {
+              headers: {
+                Authorization: 'Bearer ' + t
+              }
+            });
+          case 2:
+            r = _context0.v;
+            return _context0.a(2, r.ok ? r.json() : null);
+        }
+      }, _callee0);
+    }));
+    return _me.apply(this, arguments);
+  }
+  function link(_x1) {
+    return _link.apply(this, arguments);
+  }
+  function _link() {
+    _link = _asyncToGenerator(_regenerator().m(function _callee1(be) {
+      var t, sig, r, j;
+      return _regenerator().w(function (_context1) {
+        while (1) switch (_context1.n) {
+          case 0:
+            t = token();
+            if (!(!t || !be || !be.url || !be.key)) {
+              _context1.n = 1;
+              break;
+            }
+            return _context1.a(2, false);
+          case 1:
+            sig = (user() || {}).email + '|' + be.url + '|' + be.key;
+            if (!(LS('linked') === sig)) {
+              _context1.n = 2;
+              break;
+            }
+            return _context1.a(2, true);
+          case 2:
+            _context1.n = 3;
+            return fetch('https://crewdeck.app/api/me/link', {
+              method: 'POST',
+              headers: {
+                Authorization: 'Bearer ' + t,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                be: be
+              })
+            });
+          case 3:
+            r = _context1.v;
+            _context1.n = 4;
+            return r.json().catch(function () {
+              return {};
+            });
+          case 4:
+            j = _context1.v;
+            if (j.ok) LS('linked', sig);
+            return _context1.a(2, !!j.ok);
+        }
+      }, _callee1);
+    }));
+    return _link.apply(this, arguments);
+  }
   window.GD = {
     on: !!CLIENT_ID,
     user: user,
@@ -642,7 +722,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     calOn: calOn,
     connectCal: connectCal,
     events: events,
-    roster: roster
+    roster: roster,
+    me: me,
+    link: link
   };
   if (CLIENT_ID) {
     if (document.readyState === 'complete') setTimeout(preload, 500);else window.addEventListener('load', function () {
