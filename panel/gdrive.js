@@ -60,6 +60,8 @@
       const iv = setInterval(() => { if (w.closed) { setTimeout(() => { if (!LS('sess') || !token()) done(no, new Error('The sign-in window was closed')); else done(ok, user()); }, 600); clearInterval(iv); } }, 700);
     });
   }
+  // 旧的谷歌登录（一小时就失效、没有 CrewDeck 长期登录）：清掉，让 App 重新显示「用 Google 登录」
+  if (LS('user') && !LS('sess') && !/[#&]cd=/.test(location.hash)) { ['user', 'tok', 'cal'].forEach(k => LS(k, null)); tok = null; tokExp = 0; }
   // 没有弹窗、整页跳回来的：结果在网址 # 后面
   (function () { const m = /[#&]cd=([^&]+)/.exec(location.hash); if (!m) return; try { took(JSON.parse(decodeURIComponent(m[1]))); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); })();
   // 要用的时候：令牌还有效就用；过期了就向服务器要新的（不用再登录）

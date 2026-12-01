@@ -157,6 +157,13 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
       }, 700);
     });
   }
+  if (LS('user') && !LS('sess') && !/[#&]cd=/.test(location.hash)) {
+    ['user', 'tok', 'cal'].forEach(function (k) {
+      return LS(k, null);
+    });
+    tok = null;
+    tokExp = 0;
+  }
   (function () {
     var m = /[#&]cd=([^&]+)/.exec(location.hash);
     if (!m) return;
