@@ -30,12 +30,15 @@ async function lbAutoAdsb() { const now = Date.now(); let n = 0;
   for (const e of LBK.filter(x => !x.sim && x.std > now - 3 * 864e5 && now > (x.ldg || 0) + 20 * MIN && ['to', 'ldg', 'offB', 'onB'].some(f => !x.src || (LBRK[x.src[f]] || 0) < 2)).slice(0, 4)) { if (await lbAdsb(e)) n++; }
   return n; }
 async function lbSync() {
-  if (!navigator.onLine || !ls('key')) { lbMsg = '📵 ' + X('离线：显示手机里保存的记录，改动有网时再同步', 'Offline — showing saved records; changes sync when online'); return; }
-  try { await lbAutoAdsb(); } catch (x) {}
-  try { if (Date.now() - +(ls('rosterT') || 0) > 6 * 36e5) { const rr = await postK({ action: 'roster', days: 400 }); if (rr && rr.ok) { ls('roster', JSON.stringify(rr.ev)); ls('rosterT', String(Date.now()));   // 排班历史：执勤天统计 + 模拟机记进记录本
+  // 没有自己的后台、但用 Google 登录了：记录本存在自己的 Google Drive（和 iPad 同一份）
+  const useGD = !ls('key') && window.GD && GD.on && GD.user();
+  if (!navigator.onLine || (!ls('key') && !useGD)) { lbMsg = '📵 ' + (navigator.onLine ? X('还没连云端：点「G 登录」用 Google 账户同步', 'Not connected — tap “G Sign in” to sync with Google') : X('离线：显示手机里保存的记录，改动有网时再同步', 'Offline — showing saved records; changes sync when online')); return; }
+  if (useGD && GD.need()) { lbMsg = '🔑 ' + X('Google 登录过期了：点「G 登录」重新连接', 'Google sign-in expired — tap “G Sign in” to reconnect'); return; }
+  if (!useGD) try { await lbAutoAdsb(); } catch (x) {}
+  if (!useGD) try { if (Date.now() - +(ls('rosterT') || 0) > 6 * 36e5) { const rr = await postK({ action: 'roster', days: 400 }); if (rr && rr.ok) { ls('roster', JSON.stringify(rr.ev)); ls('rosterT', String(Date.now()));   // 排班历史：执勤天统计 + 模拟机记进记录本
     LBSTATS.simEntries(rr.ev).forEach(x => { if (!LBK.some(e => e.k === x.k)) lbPut(x); }); } } } catch (x) {}
   const send = Object.keys(LBQ).map(k => LBQ[k]);
-  const j = await postK({ action: 'lbsync', entries: send, set: null, setU: 0, table: null });
+  let j; try { j = useGD ? await GD.lbsync({ entries: send }) : await postK({ action: 'lbsync', entries: send, set: null, setU: 0, table: null }); } catch (x) { j = { ok: false, error: x.message }; }
   if (!j || !j.ok) { lbMsg = '⚠️ ' + ((j && j.error) || '?'); return; }
   LBQ = {}; LBK = (j.entries || []).filter(e => !e.del).sort((a, b) => (b.offB || b.date) - (a.offB || a.date)); if (j.set) ls('lbset', JSON.stringify(j.set)); lbSave();
   lbMsg = '✅ ' + XS('已同步 ' + LBK.length + ' 条', 'Synced ' + LBK.length + ' entries');
@@ -102,7 +105,7 @@ async function openLog() {
   const paint = () => {
     const L = CUR, S = lbSet(), have = L && !L.noOfp && LBK.some(x => x.k === String(L.k).replace(/[^\w.-]/g, ''));
     sh.innerHTML = '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:17px">📒 ' + XS('飞行记录本', 'Logbook') + '</b><span style="flex:1"></span>'
-      + LBFMT.LIST.map(([k, n]) => '<span class="btn sg' + (S.fmt === k ? ' on' : '') + '" data-fmt="' + k + '">' + (k === 'caac' ? '中国民航' : k === 'tc' ? 'Canada' : n.split(' ')[0]) + '</span>').join('') + '<span class="btn" id="lb-a">📡 ADS-B</span><span class="btn" id="lb-x">✕</span></div>'
+      + LBFMT.LIST.map(([k, n]) => '<span class="btn sg' + (S.fmt === k ? ' on' : '') + '" data-fmt="' + k + '">' + (k === 'caac' ? '中国民航' : k === 'tc' ? 'Canada' : n.split(' ')[0]) + '</span>').join('') + (window.GD && GD.on && !ls('key') ? (GD.user() && !GD.need() ? '<span class="btn" id="lb-go" title="' + esc(GD.user().email) + '">G ✓</span>' : '<span class="btn" id="lb-gi"><b>G</b> ' + XS('登录', 'Sign in') + '</span>') : '') + '<span class="btn" id="lb-a">📡 ADS-B</span><span class="btn" id="lb-x">✕</span></div>'
       + '<div class="ok">' + esc(lbMsg) + (Object.keys(LBQ).length ? ' · ' + Object.keys(LBQ).length + XS(' 条改动等有网同步', ' change(s) waiting') : '') + '</div>'
       + (L && !L.noOfp && !have ? '<span class="btn" id="lb-add">＋ ' + XS('记下这班 ', 'Log this flight ') + esc(L.no) + ' ' + esc(L.ai) + '→' + esc(L.bi) + '</span>' : '')
       + '<div style="display:flex;gap:6px;margin:6px 0"><span class="btn sg' + (LBV !== 'tab' ? ' on' : '') + '" data-lbv="sum">📊 ' + XS('最近 + 统计', 'Recent + stats') + '</span><span class="btn sg' + (LBV === 'tab' ? ' on' : '') + '" data-lbv="tab">📒 ' + XS('完整记录本', 'Full logbook') + '</span><span class="btn sg' + (LBV === 'mon' ? ' on' : '') + '" data-lbv="mon">🗓 ' + XS('简短记录本（按月）', 'Short logbook (month)') + '</span></div>'
@@ -110,6 +113,8 @@ async function openLog() {
       + (LBV === 'mon' ? lbTable(S, LBM) : LBV !== 'tab' ? LBSTATS.html(LBK, { roster: (() => { try { return JSON.parse(ls('roster') || '[]'); } catch (e) { return []; } })(), lang: LANG === 'en' ? 'en' : 'zh', bfBlk: (S.bf || {}).block || 0, bfLdg: ((S.bf || {}).ldD || 0) + ((S.bf || {}).ldNn || 0) }) :
       lbTable(S)) + '<div class="ok" style="font-size:12px">' + XS('表格可以左右滑动（手机横过来看更舒服）。点时刻可以改（UTC，4 位）。P = 计划、E = 估算、A = ADS-B、✎ = 手改；等级高的为准（手改 > ADS-B > 估算 > 计划），同一等级用最后改的。导出、承前数据、个人信息在 iPad 记录本里设置，这里自动同步。', 'Tap a time to edit (UTC). P = planned. Export and settings are on the iPad.') + '</div>';
     $('lb-x').onclick = () => { sh.style.display = 'none'; draw(); };
+    if ($('lb-gi')) $('lb-gi').onclick = () => { (GD.user() ? GD.reconnect() : GD.signIn()).then(() => { lbMsg = '⏳ ' + XS('同步中…', 'Syncing…'); paint(); return lbSync(); }, e => { lbMsg = '⚠️ ' + e.message; }).then(paint); };
+    if ($('lb-go')) $('lb-go').onclick = () => { if (confirm(XS('退出 Google？（记录还在手机和你的 Google Drive 里）', 'Sign out of Google? (records stay on the phone and in your Google Drive)') + '\n' + GD.user().email)) { GD.signOut(); paint(); } };
     $('lb-a').onclick = async () => { lbMsg = '⏳ ' + XS('取 ADS-B 起降时间…', 'Loading ADS-B times…'); paint(); let n = 0; for (const e of LBK.filter(x => !x.sim && x.std > Date.now() - 7 * 864e5)) { if (await lbAdsb(e)) n++; } lbMsg = n ? '✅ ' + XS('更新了 ' + n + ' 条（手改的不动）', n + ' updated (edited times kept)') : XS('没有新的 ADS-B 时间', 'No new ADS-B times'); paint(); lbSync().then(paint); };
     sh.querySelectorAll('[data-lbm]').forEach(b => b.onclick = () => { const [y, m] = LBM.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + +b.dataset.lbm, 1)); LBM = d.toISOString().slice(0, 7); paint(); });
     sh.querySelectorAll('[data-lbv]').forEach(b => b.onclick = () => { LBV = b.dataset.lbv; ls('lbv', LBV); paint(); });

@@ -144,38 +144,54 @@ function lbSync() {
 }
 function _lbSync() {
   _lbSync = _asyncToGenerator(_regenerator().m(function _callee3() {
-    var rr, send, j, _t2, _t3;
+    var useGD, rr, send, j, _t2, _t3, _t4, _t5;
     return _regenerator().w(function (_context3) {
       while (1) switch (_context3.p = _context3.n) {
         case 0:
-          if (!(!navigator.onLine || !ls('key'))) {
+          useGD = !ls('key') && window.GD && GD.on && GD.user();
+          if (!(!navigator.onLine || !ls('key') && !useGD)) {
             _context3.n = 1;
             break;
           }
-          lbMsg = '📵 ' + X('离线：显示手机里保存的记录，改动有网时再同步', 'Offline — showing saved records; changes sync when online');
+          lbMsg = '📵 ' + (navigator.onLine ? X('还没连云端：点「G 登录」用 Google 账户同步', 'Not connected — tap “G Sign in” to sync with Google') : X('离线：显示手机里保存的记录，改动有网时再同步', 'Offline — showing saved records; changes sync when online'));
           return _context3.a(2);
         case 1:
-          _context3.p = 1;
-          _context3.n = 2;
-          return lbAutoAdsb();
+          if (!(useGD && GD.need())) {
+            _context3.n = 2;
+            break;
+          }
+          lbMsg = '🔑 ' + X('Google 登录过期了：点「G 登录」重新连接', 'Google sign-in expired — tap “G Sign in” to reconnect');
+          return _context3.a(2);
         case 2:
-          _context3.n = 4;
-          break;
-        case 3:
-          _context3.p = 3;
-          _t2 = _context3.v;
-        case 4:
-          _context3.p = 4;
-          if (!(Date.now() - +(ls('rosterT') || 0) > 6 * 36e5)) {
+          if (useGD) {
             _context3.n = 6;
             break;
           }
-          _context3.n = 5;
+          _context3.p = 3;
+          _context3.n = 4;
+          return lbAutoAdsb();
+        case 4:
+          _context3.n = 6;
+          break;
+        case 5:
+          _context3.p = 5;
+          _t2 = _context3.v;
+        case 6:
+          if (useGD) {
+            _context3.n = 11;
+            break;
+          }
+          _context3.p = 7;
+          if (!(Date.now() - +(ls('rosterT') || 0) > 6 * 36e5)) {
+            _context3.n = 9;
+            break;
+          }
+          _context3.n = 8;
           return postK({
             action: 'roster',
             days: 400
           });
-        case 5:
+        case 8:
           rr = _context3.v;
           if (rr && rr.ok) {
             ls('roster', JSON.stringify(rr.ev));
@@ -186,17 +202,31 @@ function _lbSync() {
               })) lbPut(x);
             });
           }
-        case 6:
-          _context3.n = 8;
+        case 9:
+          _context3.n = 11;
           break;
-        case 7:
-          _context3.p = 7;
+        case 10:
+          _context3.p = 10;
           _t3 = _context3.v;
-        case 8:
+        case 11:
           send = Object.keys(LBQ).map(function (k) {
             return LBQ[k];
           });
-          _context3.n = 9;
+          _context3.p = 12;
+          if (!useGD) {
+            _context3.n = 14;
+            break;
+          }
+          _context3.n = 13;
+          return GD.lbsync({
+            entries: send
+          });
+        case 13:
+          _t4 = _context3.v;
+          _context3.n = 16;
+          break;
+        case 14:
+          _context3.n = 15;
           return postK({
             action: 'lbsync',
             entries: send,
@@ -204,15 +234,27 @@ function _lbSync() {
             setU: 0,
             table: null
           });
-        case 9:
-          j = _context3.v;
+        case 15:
+          _t4 = _context3.v;
+        case 16:
+          j = _t4;
+          _context3.n = 18;
+          break;
+        case 17:
+          _context3.p = 17;
+          _t5 = _context3.v;
+          j = {
+            ok: false,
+            error: _t5.message
+          };
+        case 18:
           if (!(!j || !j.ok)) {
-            _context3.n = 10;
+            _context3.n = 19;
             break;
           }
           lbMsg = '⚠️ ' + (j && j.error || '?');
           return _context3.a(2);
-        case 10:
+        case 19:
           LBQ = {};
           LBK = (j.entries || []).filter(function (e) {
             return !e.del;
@@ -222,10 +264,10 @@ function _lbSync() {
           if (j.set) ls('lbset', JSON.stringify(j.set));
           lbSave();
           lbMsg = '✅ ' + XS('已同步 ' + LBK.length + ' 条', 'Synced ' + LBK.length + ' entries');
-        case 11:
+        case 20:
           return _context3.a(2);
       }
-    }, _callee3, null, [[4, 7], [1, 3]]);
+    }, _callee3, null, [[12, 17], [7, 10], [3, 5]]);
   }));
   return _lbSync.apply(this, arguments);
 }
@@ -476,7 +518,7 @@ function openLog() {
 }
 function _openLog() {
   _openLog = _asyncToGenerator(_regenerator().m(function _callee6() {
-    var sh, _paint, _t4;
+    var sh, _paint, _t6;
     return _regenerator().w(function (_context6) {
       while (1) switch (_context6.p = _context6.n) {
         case 0:
@@ -493,7 +535,7 @@ function _openLog() {
               var k = _ref3[0],
                 n = _ref3[1];
               return '<span class="btn sg' + (S.fmt === k ? ' on' : '') + '" data-fmt="' + k + '">' + (k === 'caac' ? '中国民航' : k === 'tc' ? 'Canada' : n.split(' ')[0]) + '</span>';
-            }).join('') + '<span class="btn" id="lb-a">📡 ADS-B</span><span class="btn" id="lb-x">✕</span></div>' + '<div class="ok">' + esc(lbMsg) + (Object.keys(LBQ).length ? ' · ' + Object.keys(LBQ).length + XS(' 条改动等有网同步', ' change(s) waiting') : '') + '</div>' + (L && !L.noOfp && !have ? '<span class="btn" id="lb-add">＋ ' + XS('记下这班 ', 'Log this flight ') + esc(L.no) + ' ' + esc(L.ai) + '→' + esc(L.bi) + '</span>' : '') + '<div style="display:flex;gap:6px;margin:6px 0"><span class="btn sg' + (LBV !== 'tab' ? ' on' : '') + '" data-lbv="sum">📊 ' + XS('最近 + 统计', 'Recent + stats') + '</span><span class="btn sg' + (LBV === 'tab' ? ' on' : '') + '" data-lbv="tab">📒 ' + XS('完整记录本', 'Full logbook') + '</span><span class="btn sg' + (LBV === 'mon' ? ' on' : '') + '" data-lbv="mon">🗓 ' + XS('简短记录本（按月）', 'Short logbook (month)') + '</span></div>' + (LBV === 'mon' ? '<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><span class="btn" data-lbm="-1">◀</span><b style="font-size:20px">' + LBM + '</b><span class="btn" data-lbm="1">▶</span></div>' : '') + (LBV === 'mon' ? lbTable(S, LBM) : LBV !== 'tab' ? LBSTATS.html(LBK, {
+            }).join('') + (window.GD && GD.on && !ls('key') ? GD.user() && !GD.need() ? '<span class="btn" id="lb-go" title="' + esc(GD.user().email) + '">G ✓</span>' : '<span class="btn" id="lb-gi"><b>G</b> ' + XS('登录', 'Sign in') + '</span>' : '') + '<span class="btn" id="lb-a">📡 ADS-B</span><span class="btn" id="lb-x">✕</span></div>' + '<div class="ok">' + esc(lbMsg) + (Object.keys(LBQ).length ? ' · ' + Object.keys(LBQ).length + XS(' 条改动等有网同步', ' change(s) waiting') : '') + '</div>' + (L && !L.noOfp && !have ? '<span class="btn" id="lb-add">＋ ' + XS('记下这班 ', 'Log this flight ') + esc(L.no) + ' ' + esc(L.ai) + '→' + esc(L.bi) + '</span>' : '') + '<div style="display:flex;gap:6px;margin:6px 0"><span class="btn sg' + (LBV !== 'tab' ? ' on' : '') + '" data-lbv="sum">📊 ' + XS('最近 + 统计', 'Recent + stats') + '</span><span class="btn sg' + (LBV === 'tab' ? ' on' : '') + '" data-lbv="tab">📒 ' + XS('完整记录本', 'Full logbook') + '</span><span class="btn sg' + (LBV === 'mon' ? ' on' : '') + '" data-lbv="mon">🗓 ' + XS('简短记录本（按月）', 'Short logbook (month)') + '</span></div>' + (LBV === 'mon' ? '<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><span class="btn" data-lbm="-1">◀</span><b style="font-size:20px">' + LBM + '</b><span class="btn" data-lbm="1">▶</span></div>' : '') + (LBV === 'mon' ? lbTable(S, LBM) : LBV !== 'tab' ? LBSTATS.html(LBK, {
               roster: function () {
                 try {
                   return JSON.parse(ls('roster') || '[]');
@@ -508,6 +550,21 @@ function _openLog() {
             $('lb-x').onclick = function () {
               sh.style.display = 'none';
               draw();
+            };
+            if ($('lb-gi')) $('lb-gi').onclick = function () {
+              (GD.user() ? GD.reconnect() : GD.signIn()).then(function () {
+                lbMsg = '⏳ ' + XS('同步中…', 'Syncing…');
+                _paint();
+                return lbSync();
+              }, function (e) {
+                lbMsg = '⚠️ ' + e.message;
+              }).then(_paint);
+            };
+            if ($('lb-go')) $('lb-go').onclick = function () {
+              if (confirm(XS('退出 Google？（记录还在手机和你的 Google Drive 里）', 'Sign out of Google? (records stay on the phone and in your Google Drive)') + '\n' + GD.user().email)) {
+                GD.signOut();
+                _paint();
+              }
             };
             $('lb-a').onclick = _asyncToGenerator(_regenerator().m(function _callee4() {
               var n, _iterator2, _step2, e;
@@ -632,8 +689,8 @@ function _openLog() {
           break;
         case 3:
           _context6.p = 3;
-          _t4 = _context6.v;
-          lbMsg = '⚠️ ' + _t4.message;
+          _t6 = _context6.v;
+          lbMsg = '⚠️ ' + _t6.message;
         case 4:
           _paint();
         case 5:

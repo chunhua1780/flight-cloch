@@ -22,10 +22,13 @@
   async function cloud(quiet) {
     if (cloudBusy) return; const key = (typeof lsGet === 'function') && lsGet('key');
     if (!navigator.onLine) { cloudMsg = 'off'; chip(); if (!quiet) toast('📵 ' + T('当前无网络，回头有网会自动同步', 'Offline — will sync when online')); return; }
-    if (!key) { cloudMsg = 'nokey'; chip(); if (!quiet) toast(T('这台设备还没填时钟后台口令', 'No backend password on this device')); return; }
+    // 没有自己的后台、但用 Google 登录了：记录本存在自己的 Google Drive
+    const useGD = !key && window.GD && GD.on && GD.user();
+    if (!key && !useGD) { cloudMsg = 'nokey'; chip(); if (!quiet) toast(T('还没连云端：在记录本设置里「用 Google 登录」，或填时钟后台口令', 'Not connected: sign in with Google in logbook settings, or enter your backend password')); return; }
+    if (useGD && GD.need()) { cloudMsg = 'reauth'; chip(); if (!quiet) toast(T('Google 登录过期了：点「☁️」重新连接', 'Google sign-in expired — tap ☁️ to reconnect')); return; }
     cloudBusy = true; cloudMsg = 'busy'; chip();
     // 排班历史（模拟机、备份、地面课）：统计执勤天用；模拟机自动记进记录本（已有的不动）
-    try { if (Date.now() - +(localStorage.getItem('fa.rosterT') || 0) > 6 * 36e5) { const rr = await (await fetch(clockUrl() + '?k=' + encodeURIComponent(key), { method: 'POST', body: JSON.stringify({ action: 'roster', days: 400 }) })).json();
+    try { if (key && Date.now() - +(localStorage.getItem('fa.rosterT') || 0) > 6 * 36e5) { const rr = await (await fetch(clockUrl() + '?k=' + encodeURIComponent(key), { method: 'POST', body: JSON.stringify({ action: 'roster', days: 400 }) })).json();
       if (rr && rr.ok) { localStorage.setItem('fa.roster', JSON.stringify(rr.ev)); localStorage.setItem('fa.rosterT', String(Date.now()));
         if (window.LBSTATS) LBSTATS.simEntries(rr.ev).forEach(x => { if (!LB.some(e => e.k === x.k)) LB.push(Object.assign(x, { role: SET.role })); }); sv(KEY, LB); } } } catch (e) {}
     try {
@@ -34,8 +37,11 @@
       Object.keys(SY.h).forEach(k => { if (!have.has(k)) send.push({ k, del: true, u: now }); });
       // 第一次同步（新设备）：设置以云端为准，不上传本机的默认设置
       const first = !SY.at, sh = hsh(SET); if (!first && sh !== SY.setH) SY.setU = now;
-      const r = await fetch(clockUrl() + '?k=' + encodeURIComponent(key), { method: 'POST', body: JSON.stringify({ action: 'lbsync', entries: send, set: first ? null : SET, setU: first ? 0 : SY.setU, table: first && !LB.length ? null : rowsOf() }) });
-      const raw = await r.text(); let j; try { j = JSON.parse(raw); } catch (e) { j = { ok: false, error: raw.slice(0, 160) }; }
+      const body = { action: 'lbsync', entries: send, set: first ? null : SET, setU: first ? 0 : SY.setU, table: first && !LB.length ? null : rowsOf() };
+      let j;
+      if (useGD) j = await GD.lbsync(body);
+      else { const r = await fetch(clockUrl() + '?k=' + encodeURIComponent(key), { method: 'POST', body: JSON.stringify(body) });
+        const raw = await r.text(); try { j = JSON.parse(raw); } catch (e) { j = { ok: false, error: raw.slice(0, 160) }; } }
       if (!j.ok) { cloudMsg = /缺少航班|数据格式|lbsync/.test(j.error || '') ? 'old' : /permission|权限|authoriz|Spreadsheet/i.test(j.error || '') ? 'auth' : 'err'; chip(); if (!quiet) toast(cloudTip(), 6000); return; }
       // 服务器已经按「新的赢」合并好：以它为准
       const mine = new Map(LB.map(e => [e.k, e])); LB = [];
@@ -49,15 +55,16 @@
       sv(KEY, LB); sv('fa.lbsync', SY); cloudMsg = 'ok'; chip(); if (IMP && LB.length) { sv('fa.lbimp', IMP); IMP = null; }
       if ($('lb').classList.contains('open') && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#lb-pg'))) render();
       if (!quiet) toast('☁️ ' + T('已保存到云端', 'Saved to the cloud') + '（' + LB.length + '）', 2500);
-    } catch (e) { cloudMsg = 'err'; chip(); if (!quiet) toast('⚠️ ' + T('没连上后台，回头会再试', 'Could not reach the backend — will retry')); }
+    } catch (e) { cloudMsg = e && e.code === 'reauth' ? 'reauth' : 'err'; chip(); if (!quiet) toast('⚠️ ' + (cloudMsg === 'reauth' ? T('Google 登录过期了：点「☁️」重新连接', 'Google sign-in expired — tap ☁️ to reconnect') : T('没连上云端，回头会再试', 'Could not reach the cloud — will retry'))); }
     finally { cloudBusy = false; }
   }
-  const cloudTip = () => ({ old: T('后台是旧版：请用新的 Code.gs 更新并重新部署', 'Backend is old — update Code.gs and redeploy'), auth: T('后台还没授权建表格：Apps Script 里选 setupLogbook → 运行 → 允许', 'Authorise the backend: run setupLogbook in Apps Script'), err: T('同步没成功，回头会自动再试', 'Sync failed — will retry'), off: T('离线：有网时自动同步', 'Offline — syncs when online'), nokey: T('这台设备还没填后台口令', 'No backend password on this device') }[cloudMsg] || '');
+  const cloudTip = () => cloudMsg === 'reauth' ? T('点这里重新连接 Google', 'Tap to reconnect Google') : ({ old: T('后台是旧版：请用新的 Code.gs 更新并重新部署', 'Backend is old — update Code.gs and redeploy'), auth: T('后台还没授权建表格：Apps Script 里选 setupLogbook → 运行 → 允许', 'Authorise the backend: run setupLogbook in Apps Script'), err: T('同步没成功，回头会自动再试', 'Sync failed — will retry'), off: T('离线：有网时自动同步', 'Offline — syncs when online'), nokey: T('这台设备还没填后台口令', 'No backend password on this device') }[cloudMsg] || '');
   function chip() {
     const c = document.getElementById('lb-cloud'); if (!c) return;
     const t = SY.at ? z2(new Date(SY.at).getUTCHours()) + ':' + z2(new Date(SY.at).getUTCMinutes()) + 'Z' : '';
     c.className = 'lcloud ' + (cloudMsg || (SY.at ? 'ok' : ''));
-    c.innerHTML = cloudMsg === 'busy' ? '☁️ ' + T('同步中…', 'Syncing…') : (cloudMsg === 'ok' || (!cloudMsg && SY.at)) ? '☁️ ' + T('已同步', 'Synced') + ' ' + t : cloudMsg === 'off' ? '☁️ ' + T('离线', 'Offline') + (t ? ' · ' + T('上次', 'last') + ' ' + t : '') : cloudMsg ? '⚠️ ' + cloudTip() : '☁️ ' + T('云端', 'Cloud');
+    const gd = !(typeof lsGet === 'function' && lsGet('key')) && window.GD && GD.on && GD.user();
+    c.innerHTML = cloudMsg === 'busy' ? '☁️ ' + T('同步中…', 'Syncing…') : (cloudMsg === 'ok' || (!cloudMsg && SY.at)) ? '☁️ ' + (gd ? 'Google Drive · ' : '') + T('已同步', 'Synced') + ' ' + t : cloudMsg === 'off' ? '☁️ ' + T('离线', 'Offline') + (t ? ' · ' + T('上次', 'last') + ' ' + t : '') : cloudMsg ? '⚠️ ' + cloudTip() : '☁️ ' + T('云端', 'Cloud');
     const a = document.getElementById('lb-sheet'); if (a) { a.style.display = SY.url ? '' : 'none'; if (SY.url) a.href = SY.url; }
   }
   const T = (zh, en) => typeof tt === 'function' ? tt(zh, en) : zh;
@@ -204,7 +211,16 @@
       '<label class="lt"><span>' + T('夜间定义', 'Night') + '</span><select data-s="night">' + [['auto', T('按格式（民航：日落-日出；EASA / FAA / CASA / 加拿大：昏影-晨光）', 'By format (CAAC: sunset–sunrise; others: civil twilight)')], ['sun', T('日落到日出', 'Sunset–sunrise')], ['civil', T('昏影终到晨光始（太阳 −6°）', 'Civil twilight (−6°)')]].map(x => '<option value="' + x[0] + '"' + (SET.night === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label>' +
       '</div><div style="margin-top:12px"><b>' + T('以前累计的飞行经历（承前）', 'Previous experience (brought forward)') + '</b> <span class="ldim">' + T('时间写「小时:分钟」，例如 8520:35', 'Times as h:mm, e.g. 8520:35') + '</span></div><div class="lrow">' +
       BF.map(([k, zh, en, n]) => '<label class="lt"><span>' + T(zh, en) + '</span><input data-bf="' + k + '" value="' + esc(n ? (SET.bf[k] || '') : hm(SET.bf[k] || 0)) + '" style="width:' + (n ? 70 : 100) + 'px" inputmode="decimal"></label>').join('') + '</div>' +
-      grand() + '<div class="ldim" style="margin-top:6px">' + T('记录只存在这台设备上，请定期点「备份」导出。', 'Records are stored on this device only — export a backup regularly.') + '</div></details>';
+      grand() + gBox() + '<div class="ldim" style="margin-top:6px">' + T('另外请定期点「备份」导出一份。', 'Also export a backup now and then.') + '</div></details>';
+  }
+  // 云端：用 Google 登录（存在自己的 Google Drive），或者用自己部署的后台
+  function gBox() {
+    if (!window.GD || !GD.on) return '';
+    const u = GD.user(), key = typeof lsGet === 'function' && lsGet('key');
+    return '<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line,#ccd);border-radius:10px"><b>☁️ ' + T('云端同步', 'Cloud sync') + '</b> ' +
+      (key ? '<span class="ldim">' + T('正在用你自己的后台（Google 表格）同步。', 'Syncing through your own backend (Google Sheet).') + '</span>'
+        : u ? '<span class="ldim">Google · ' + esc(u.email) + ' — ' + T('记录本存在你自己 Google Drive 的应用专用文件夹里，别人看不到。', 'stored in a private app folder in your own Google Drive.') + '</span> <button class="btn sm" onclick="LBK.gOut()">' + T('退出', 'Sign out') + '</button>'
+        : '<span class="ldim">' + T('登录后，记录本在你所有设备之间同步，存在你自己的 Google Drive。', 'Sign in to sync your logbook across devices, stored in your own Google Drive.') + '</span> <button class="btn sm" onclick="LBK.gIn()" style="font-weight:700">G&nbsp; ' + T('用 Google 登录', 'Sign in with Google') + '</button>') + '</div>';
   }
   const BF = [['block', '总飞行时间', 'Total time'], ['pic', '机长时间', 'PIC'], ['cop', '副驾驶时间', 'Co-pilot'], ['night', '夜航时间', 'Night'], ['ifr', '仪表时间', 'IFR'], ['toD', '起飞 昼', 'T/O day', 1], ['toNn', '起飞 夜', 'T/O night', 1], ['ldD', '着陆 昼', 'Ldg day', 1], ['ldNn', '着陆 夜', 'Ldg night', 1]];
   const pmin = v => { v = String(v || '').trim(); if (!v) return 0; let m; if ((m = /^(\d+)[:：h ](\d{1,2})$/.exec(v))) return +m[1] * 60 + +m[2]; if (/^\d+(\.\d+)?$/.test(v)) return Math.round(+v * 60); return null; };
@@ -287,7 +303,11 @@
     backup() { download('logbook-backup-' + dstr(Date.now()) + '.json', JSON.stringify({ v: 1, set: SET, lb: LB }), 'application/json'); },
     restore(file) { const r = new FileReader(); r.onload = () => { try { const j = JSON.parse(r.result); if (!Array.isArray(j.lb)) throw 0; const have = new Set(LB.map(x => x.k)); j.lb.forEach(x => { if (!have.has(x.k)) LB.push(x); }); if (j.set) SET = Object.assign(SET, j.set); save(); saveSet(); render(); toast('✅ ' + T('已恢复 ', 'Restored ') + j.lb.length); } catch (e) { toast(T('文件不对', 'Not a logbook backup')); } }; r.readAsText(file); },
     sync() { if (typeof S !== 'undefined' && S.ofp) { const e = fromOfp(); if (e) adsb(e, true); } },   // OFP 载入 / 确认起飞时间后调用
-    cloud() { cloud(false); }, calc, sunAlt, all: () => LB
+    cloud() { if (cloudMsg === 'reauth' && window.GD) GD.reconnect().then(() => cloud(false), () => {}); else cloud(false); },
+    // 用 Google 登录：必须在点按钮时调用（谷歌的窗口才不会被拦）
+    gIn() { GD.signIn().then(u => { toast('✅ ' + T('已登录 ', 'Signed in as ') + u.email, 3000); SY.at = 0; sv('fa.lbsync', SY); render(); cloud(false); }, e => toast('⚠️ ' + e.message, 4000)); },
+    gOut() { if (!confirm(T('退出 Google？记录本还留在这台设备上，也还在你的 Google Drive 里。', 'Sign out of Google? Your logbook stays on this device and in your Google Drive.'))) return; GD.signOut(); render(); chip(); },
+    calc, sunAlt, all: () => LB
   };
   window.addEventListener('online', () => cloud(true));
   // ---------- 导入：私有云端 fidata/lbimport.json（例如公司的 Crew Log 报告整理好的），合并进记录本，一份只导一次 ----------
