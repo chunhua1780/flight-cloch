@@ -29,7 +29,7 @@
     if (useGD && GD.need()) { cloudMsg = 'reauth'; chip(); if (!quiet) toast(T('Google 登录过期了：点「☁️」重新连接', 'Google sign-in expired — tap ☁️ to reconnect')); return; }
     cloudBusy = true; cloudMsg = 'busy'; chip();
     // 排班历史（模拟机、备份、地面课）：统计执勤天用；模拟机自动记进记录本（已有的不动）
-    try { if (key && Date.now() - +(localStorage.getItem('fa.rosterT') || 0) > 6 * 36e5) { const rr = await (await fetch(clockUrl() + '?k=' + encodeURIComponent(key), { method: 'POST', body: JSON.stringify({ action: 'roster', days: 400 }) })).json();
+    try { if ((key || (useGD && GD.calOn())) && Date.now() - +(localStorage.getItem('fa.rosterT') || 0) > 6 * 36e5) { const rr = key ? await (await fetch(clockUrl() + '?k=' + encodeURIComponent(key), { method: 'POST', body: JSON.stringify({ action: 'roster', days: 400 }) })).json() : { ok: true, ev: await GD.roster(400) };
       if (rr && rr.ok) { localStorage.setItem('fa.roster', JSON.stringify(rr.ev)); localStorage.setItem('fa.rosterT', String(Date.now()));
         if (window.LBSTATS) LBSTATS.simEntries(rr.ev).forEach(x => { if (!LB.some(e => e.k === x.k)) LB.push(Object.assign(x, { role: SET.role })); }); sv(KEY, LB); } } } catch (e) {}
     try {

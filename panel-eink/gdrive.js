@@ -1,3 +1,6 @@
+function _createForOfIteratorHelperLoose(r, e) { var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (t) return (t = t.call(r)).next.bind(t); if (Array.isArray(r) || (t = _unsupportedIterableToArray(r)) || e && r && "number" == typeof r.length) { t && (r = t); var o = 0; return function () { return o >= r.length ? { done: !0 } : { done: !1, value: r[o++] }; }; } throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
 function _regenerator() { var e, t, r = "function" == typeof Symbol ? Symbol : {}, n = r.iterator || "@@iterator", o = r.toStringTag || "@@toStringTag"; function i(r, n, o, i) { var c = n && n.prototype instanceof Generator ? n : Generator, u = Object.create(c.prototype); return _regeneratorDefine2(u, "_invoke", function (r, n, o) { var i, c, u, f = 0, p = o || [], y = !1, G = { p: 0, n: 0, v: e, a: d, f: d.bind(e, 4), d: function d(t, r) { return i = t, c = 0, u = e, G.n = r, a; } }; function d(r, n) { for (c = r, u = n, t = 0; !y && f && !o && t < p.length; t++) { var o, i = p[t], d = G.p, l = i[2]; r > 3 ? (o = l === n) && (u = i[(c = i[4]) ? 5 : (c = 3, 3)], i[4] = i[5] = e) : i[0] <= d && ((o = r < 2 && d < i[1]) ? (c = 0, G.v = n, G.n = i[1]) : d < l && (o = r < 3 || i[0] > n || n > l) && (i[4] = r, i[5] = n, G.n = l, c = 0)); } if (o || r > 1) return a; throw y = !0, n; } return function (o, p, l) { if (f > 1) throw TypeError("Generator is already running"); for (y && 1 === p && d(p, l), c = p, u = l; (t = c < 2 ? e : u) || !y;) { i || (c ? (c > 1 && (G.n = c < 3 ? -1 : u), d(c, u)) : G.v = u); try { if (f = 2, i) { if (c || (o = "next"), t = i[o]) { if (!(t = t.call(i, u))) throw TypeError("iterator result is not an object"); if (!t.done) return t; u = t.value, c < 2 && (c = 0); } else 1 === c && (t = i.return) && t.call(i), c < 2 && (u = TypeError("The iterator does not provide a '" + o + "' method"), c = 1); i = e; } else if ((t = (y = G.n < 0) ? u : r.call(n, G)) !== a) break; } catch (t) { i = e, c = 1, u = t; } finally { f = 1; } } return { value: t, done: y }; }; }(r, o, i), !0), u; } var a = {}; function Generator() {} function GeneratorFunction() {} function GeneratorFunctionPrototype() {} t = Object.getPrototypeOf; var c = [][n] ? t(t([][n]())) : (_regeneratorDefine2(t = {}, n, function () { return this; }), t), u = GeneratorFunctionPrototype.prototype = Generator.prototype = Object.create(c); function f(e) { return Object.setPrototypeOf ? Object.setPrototypeOf(e, GeneratorFunctionPrototype) : (e.__proto__ = GeneratorFunctionPrototype, _regeneratorDefine2(e, o, "GeneratorFunction")), e.prototype = Object.create(u), e; } return GeneratorFunction.prototype = GeneratorFunctionPrototype, _regeneratorDefine2(u, "constructor", GeneratorFunctionPrototype), _regeneratorDefine2(GeneratorFunctionPrototype, "constructor", GeneratorFunction), GeneratorFunction.displayName = "GeneratorFunction", _regeneratorDefine2(GeneratorFunctionPrototype, o, "GeneratorFunction"), _regeneratorDefine2(u), _regeneratorDefine2(u, o, "Generator"), _regeneratorDefine2(u, n, function () { return this; }), _regeneratorDefine2(u, "toString", function () { return "[object Generator]"; }), (_regenerator = function _regenerator() { return { w: i, m: f }; })(); }
 function _regeneratorDefine2(e, r, n, t) { var i = Object.defineProperty; try { i({}, "", {}); } catch (e) { i = 0; } _regeneratorDefine2 = function _regeneratorDefine(e, r, n, t) { function o(r, n) { _regeneratorDefine2(e, r, function (e) { return this._invoke(r, n, e); }); } r ? i ? i(e, r, { value: n, enumerable: !t, configurable: !t, writable: !t }) : e[r] = n : (o("next", 0), o("throw", 1), o("return", 2)); }, _regeneratorDefine2(e, r, n, t); }
 function asyncGeneratorStep(n, t, e, r, o, a, c) { try { var i = n[a](c), u = i.value; } catch (n) { return void e(n); } i.done ? t(u) : Promise.resolve(u).then(r, o); }
@@ -7,6 +10,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
 
   var CLIENT_ID = '767128796263-b4ttbmea3a4tmlhha9pg3uaamf01iume.apps.googleusercontent.com';
   var SCOPE = 'openid email profile https://www.googleapis.com/auth/drive.appdata';
+  var CAL = 'https://www.googleapis.com/auth/calendar.readonly';
   var LS = function LS(k, v) {
     try {
       if (v === undefined) return localStorage.getItem('gd.' + k);
@@ -63,6 +67,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             t: tok,
             exp: tokExp
           }));
+          if (r.scope && /calendar/.test(r.scope)) LS('cal', '1');else if (pendCal) LS('cal', '');
           p[0](tok);
         } else p[1](new Error(r && r.error === 'access_denied' ? 'Access was not allowed' : r && (r.error_description || r.error) || 'Cancelled'));
       },
@@ -77,11 +82,15 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   function preload() {
     if (CLIENT_ID) lib().then(mkClient, function () {});
   }
-  function ask(prompt) {
+  var pendCal = false;
+  function ask(prompt, cal) {
+    var sc = SCOPE + (cal || LS('cal') === '1' ? ' ' + CAL : '');
+    pendCal = !!cal;
     if (mkClient()) return new Promise(function (ok, no) {
       pend = [ok, no];
       client.requestAccessToken({
-        prompt: prompt
+        prompt: prompt,
+        scope: sc
       });
     });
     return lib().then(function () {
@@ -146,6 +155,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   }
   function signOut() {
     client = null;
+    LS('cal', null);
     try {
       if (tok && window.google && google.accounts) google.accounts.oauth2.revoke(tok, function () {});
     } catch (e) {}
@@ -198,7 +208,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             throw _e;
           case 3:
             if (r.ok) {
-              _context2.n = 10;
+              _context2.n = 12;
               break;
             }
             m = '';
@@ -214,20 +224,33 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             _context2.p = 6;
             _t = _context2.v;
           case 7:
-            if (!/accessNotConfigured|has not been used|is disabled|SERVICE_DISABLED/i.test(m)) {
+            if (!(/(accessNotConfigured|has not been used|is disabled|SERVICE_DISABLED)/i.test(m) && /calendar/i.test(m + url))) {
               _context2.n = 8;
               break;
             }
-            throw new Error('Google Drive API is not enabled in the CrewDeck Google Cloud project (APIs & Services → Library → Google Drive API → Enable)');
+            throw new Error('Google Calendar API is not enabled in the CrewDeck Google Cloud project (APIs & Services → Library → Google Calendar API → Enable)');
           case 8:
-            if (!/insufficient|scope/i.test(m)) {
+            if (!(/insufficient|scope/i.test(m) && /calendar/i.test(url))) {
               _context2.n = 9;
               break;
             }
-            throw new Error('Google Drive permission was not given — sign out, sign in again and tick the Google Drive box');
+            LS('cal', '');
+            throw new Error('Calendar permission was not given — tap “Connect calendar” and tick the calendar box');
           case 9:
-            throw new Error('Google Drive ' + r.status + (m.trim() ? ': ' + m.trim().slice(0, 160) : ''));
+            if (!/accessNotConfigured|has not been used|is disabled|SERVICE_DISABLED/i.test(m)) {
+              _context2.n = 10;
+              break;
+            }
+            throw new Error('Google Drive API is not enabled in the CrewDeck Google Cloud project (APIs & Services → Library → Google Drive API → Enable)');
           case 10:
+            if (!/insufficient|scope/i.test(m)) {
+              _context2.n = 11;
+              break;
+            }
+            throw new Error('Google Drive permission was not given — sign out, sign in again and tick the Google Drive box');
+          case 11:
+            throw new Error('Google Drive ' + r.status + (m.trim() ? ': ' + m.trim().slice(0, 160) : ''));
+          case 12:
             return _context2.a(2, r);
         }
       }, _callee2, null, [[4, 6]]);
@@ -461,6 +484,147 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     }));
     return _lbsync.apply(this, arguments);
   }
+  var FLIGHT_TITLE = /^\s*(?:(?:DH|DHD|PAX|POS)\s+)?(?:[A-Z]{2}\s?)?\d{1,5}[A-Z]?\s*[-–—\s]\s*[A-Z]{3}\b/;
+  var DUTY_CODE = /\b(SIM|FFS|LOFT|LPC|OPC|SBY|STBY|ASBY|HSBY|RSV|GRD|GND|TRG|CRM|SEP|DGR|OFF|DO|RDO|AL|LV|REST)\b/;
+  var DUTY_WORD = /simulator|stand\s?by|reserve|ground|training|course|classroom|leave|vacation|day off|rest day|medical|visa/i;
+  var legsOnly = function legsOnly(d) {
+    return String(d || '').split(/\r?\n/).map(function (l) {
+      return l.trim();
+    }).filter(function (l) {
+      return /^(?:(?:DH|DHD|PAX|POS)\s+)?(?:[A-Z]{2}\s?)?\d{1,5}[A-Z]?$/i.test(l) || /^[A-Z]{3}\s*[-–]\s*\d{1,2}\s+[A-Z]{3}/i.test(l) || /^(?:CS|CALLSIGN)\b/i.test(l);
+    }).join('\n').slice(0, 3000);
+  };
+  var calOn = function calOn() {
+    return LS('cal') === '1';
+  };
+  function connectCal() {
+    return _connectCal.apply(this, arguments);
+  }
+  function _connectCal() {
+    _connectCal = _asyncToGenerator(_regenerator().m(function _callee7() {
+      return _regenerator().w(function (_context7) {
+        while (1) switch (_context7.n) {
+          case 0:
+            _context7.n = 1;
+            return ask('', true);
+          case 1:
+            if (calOn()) {
+              _context7.n = 2;
+              break;
+            }
+            throw new Error('Calendar permission was not given — tick the calendar box on the Google screen');
+          case 2:
+            return _context7.a(2, true);
+        }
+      }, _callee7);
+    }));
+    return _connectCal.apply(this, arguments);
+  }
+  function events(_x8, _x9) {
+    return _events.apply(this, arguments);
+  }
+  function _events() {
+    _events = _asyncToGenerator(_regenerator().m(function _callee8(from, to) {
+      var cl, cals, out, seen, _iterator, _step, c, pt, u, j;
+      return _regenerator().w(function (_context8) {
+        while (1) switch (_context8.n) {
+          case 0:
+            _context8.n = 1;
+            return api('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader&fields=items(id,summary,selected,primary)');
+          case 1:
+            _context8.n = 2;
+            return _context8.v.json();
+          case 2:
+            cl = _context8.v;
+            cals = (cl.items || []).filter(function (c) {
+              return c.primary || c.selected !== false;
+            }), out = [], seen = {};
+            _iterator = _createForOfIteratorHelperLoose(cals);
+          case 3:
+            if ((_step = _iterator()).done) {
+              _context8.n = 9;
+              break;
+            }
+            c = _step.value;
+            pt = '';
+          case 4:
+            u = 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent(c.id) + '/events?singleEvents=true&orderBy=startTime&maxResults=2500&timeMin=' + encodeURIComponent(new Date(from).toISOString()) + '&timeMax=' + encodeURIComponent(new Date(to).toISOString()) + '&fields=items(summary,description,location,start,end,status),nextPageToken' + (pt ? '&pageToken=' + pt : '');
+            _context8.n = 5;
+            return api(u);
+          case 5:
+            _context8.n = 6;
+            return _context8.v.json();
+          case 6:
+            j = _context8.v;
+            pt = j.nextPageToken || '';
+            (j.items || []).forEach(function (ev) {
+              if (ev.status === 'cancelled') return;
+              var title = String(ev.summary || '').trim(),
+                desc = String(ev.description || ''),
+                allDay = !!(ev.start && ev.start.date);
+              var isFlight = !allDay && FLIGHT_TITLE.test(title.toUpperCase()),
+                isDuty = !isFlight && (/crewpulse/i.test(desc) || DUTY_CODE.test(title) || DUTY_WORD.test(title));
+              if (!isFlight && !isDuty) return;
+              var st = new Date(ev.start.dateTime || ev.start.date + 'T00:00:00Z').toISOString(),
+                en = new Date(ev.end.dateTime || ev.end.date + 'T00:00:00Z').toISOString(),
+                k = title.toUpperCase() + '|' + st;
+              if (seen[k]) return;
+              seen[k] = 1;
+              out.push({
+                title: title.slice(0, 60),
+                start: st,
+                end: en,
+                allDay: allDay,
+                kind: isFlight ? 'flight' : 'duty',
+                location: isFlight ? String(ev.location || '') : '',
+                description: isFlight ? legsOnly(desc) : ''
+              });
+            });
+          case 7:
+            if (pt) {
+              _context8.n = 4;
+              break;
+            }
+          case 8:
+            _context8.n = 3;
+            break;
+          case 9:
+            out.sort(function (a, b) {
+              return a.start < b.start ? -1 : 1;
+            });
+            return _context8.a(2, out);
+        }
+      }, _callee8);
+    }));
+    return _events.apply(this, arguments);
+  }
+  function roster(_x0) {
+    return _roster.apply(this, arguments);
+  }
+  function _roster() {
+    _roster = _asyncToGenerator(_regenerator().m(function _callee9(days) {
+      var now;
+      return _regenerator().w(function (_context9) {
+        while (1) switch (_context9.n) {
+          case 0:
+            now = Date.now();
+            _context9.n = 1;
+            return events(now - (days || 400) * 864e5, now + 40 * 864e5);
+          case 1:
+            return _context9.a(2, _context9.v.map(function (e) {
+              return {
+                t: e.title,
+                s: Date.parse(e.start),
+                e: Date.parse(e.end),
+                a: e.allDay ? 1 : 0,
+                k: e.kind
+              };
+            }));
+        }
+      }, _callee9);
+    }));
+    return _roster.apply(this, arguments);
+  }
   window.GD = {
     on: !!CLIENT_ID,
     user: user,
@@ -474,7 +638,11 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     preload: preload,
     reconnect: function reconnect() {
       return ask('');
-    }
+    },
+    calOn: calOn,
+    connectCal: connectCal,
+    events: events,
+    roster: roster
   };
   if (CLIENT_ID) {
     if (document.readyState === 'complete') setTimeout(preload, 500);else window.addEventListener('load', function () {

@@ -482,6 +482,7 @@ html.pro #b-iv{display:none!important}
     <span id="utc" class="num">--:--<small>UTC</small></span>
         <span id="swbox"><span class="sw" id="sw-wp"><b></b><span data-i="航路点|Waypoints"></span></span><span class="sw" id="sw-side"><b></b><span data-i="备降场|Airports"></span></span><span class="pfbox"><span class="sw" id="sw-pf"><b></b><span data-i="起落|My T/O·LDG"></span></span><span id="pf-more" title="细选">⋯</span><span id="pf-menu"></span></span></span>
     <button class="btn sm gbtn" id="b-g" style="display:none"></button>
+    <button class="btn sm" id="b-ros" style="display:none;font-weight:700">📅 <span data-i="排班|Roster"></span></button>
     <button class="btn sm" id="b-theme" style="min-width:38px"></button>
     <button class="btn sm" id="b-lang" style="min-width:52px"></button>
   </div>
@@ -636,6 +637,29 @@ $('b-g').onclick = () => {
   if (confirm(tt('退出 Google（' + u.email + '）？记录本还留在这台设备和你的 Google Drive 里。', 'Sign out of Google (' + u.email + ')? Your logbook stays on this device and in your Google Drive.'))) { GD.signOut(); gBtn(); }
 };
 gBtn(); setInterval(gBtn, 30000);
+// 📅 排班：登录 Google 后直接读自己的排班日历（只读；只拿航班和排班任务，私人日程不碰）
+function rosBtn() { const b = $('b-ros'); if (b) b.style.display = window.GD && GD.on && !lsGet('key') && GD.user() ? '' : 'none'; }
+const _gBtn = gBtn; gBtn = function () { _gBtn(); rosBtn(); }; rosBtn();
+$('b-ros').onclick = () => {
+  if (GD.need()) { GD.reconnect().then(showRoster, e => toast('⚠️ ' + esc(e.message), 7000)); return; }
+  if (!GD.calOn()) { GD.connectCal().then(showRoster, e => toast('⚠️ ' + esc(e.message), 8000)); return; }
+  showRoster();
+};
+async function showRoster() {
+  $('sheet-in').innerHTML = '<button class="btn sm" style="float:right" onclick="closeSheet()">' + th('关闭', 'Close') + '</button><h2 style="margin:0 0 4px">📅 ' + th('我的排班', 'My roster') + '</h2><div style="color:var(--dim)">' + th('读取日历中…', 'Reading your calendar…') + '</div>';
+  $('sheet').classList.add('open');
+  let ev; try { const now = Date.now(); ev = await GD.events(now - 7 * 864e5, now + 45 * 864e5); } catch (e) { $('sheet-in').innerHTML += '<p style="color:var(--red,#e55)">⚠️ ' + esc(e.message) + '</p>'; return; }
+  try { const r = ev.map(e => ({ t: e.title, s: Date.parse(e.start), e: Date.parse(e.end), a: e.allDay ? 1 : 0, k: e.kind })); localStorage.setItem('fa.roster', JSON.stringify(r)); } catch (e) {}
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, d = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short' }), hmL = t => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
+  const now = Date.now(), fl = ev.filter(e => e.kind === 'flight').length;
+  let h = '<button class="btn sm" style="float:right" onclick="closeSheet()">' + th('关闭', 'Close') + '</button><h2 style="margin:0 0 4px">📅 ' + th('我的排班', 'My roster') + '</h2><div style="color:var(--dim);font-size:13px;margin-bottom:10px">' +
+    esc(GD.user().email) + ' · ' + th('前 7 天到后 45 天', 'last 7 days to next 45 days') + ' · ' + fl + th(' 个航班 · ', ' flights · ') + (ev.length - fl) + th(' 个排班任务 · 时间按这台设备的时区 ', ' duties · times in this device\'s time zone ') + esc(tz) + '</div>';
+  if (!ev.length) h += '<p>' + th('日历里没找到航班或排班任务。日程标题要像「EK302 DXB-PVG」或「89876-CAN-DWC」，排班任务像「SBY」「SIM」「OFF」。', 'No flights or duties found. Titles should look like “EK302 DXB-PVG” or “89876-CAN-DWC”; duties like “SBY”, “SIM”, “OFF”.') + '</p>';
+  h += ev.map(e => { const s = Date.parse(e.start), en = Date.parse(e.end), past = en < now;
+    return '<div style="display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);' + (past ? 'opacity:.5' : '') + '"><div style="min-width:92px;font-weight:700">' + d(s) + '<div style="font-weight:400;color:var(--dim);font-size:13px">' + (e.allDay ? th('全天', 'all day') : hmL(s) + '–' + (new Date(s).toDateString() === new Date(en).toDateString() ? hmL(en) : '<br>' + d(en) + ' ' + hmL(en))) + '</div></div>' +
+      '<div style="flex:1"><b>' + (e.kind === 'flight' ? '✈️ ' : '🗂 ') + esc(e.title) + '</b>' + (e.description ? '<div style="white-space:pre-line;color:var(--dim);font-size:13px;margin-top:2px">' + esc(e.description) + '</div>' : '') + '</div></div>'; }).join('');
+  $('sheet-in').innerHTML = h;
+}
 applyLang();
 
 // 大圆距离（海里）、方位
@@ -1743,7 +1767,7 @@ function setFix(fx) {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v126';
+const APPV = 'v127';
 // 产品版（卖给别的飞行员）：用他自己的后台；面试题库等只给我自己的功能隐藏
 const PRO = window.__ED === 'pro' || lsGet('ed') === 'pro'; if (PRO) document.documentElement.classList.add('pro');
 const DEF_CLOCK = PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';

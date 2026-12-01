@@ -6,6 +6,7 @@
   'use strict';
   const CLIENT_ID = '767128796263-b4ttbmea3a4tmlhha9pg3uaamf01iume.apps.googleusercontent.com';   // Google Cloud → 凭据 → OAuth 客户端 ID（Web 应用）。空 = 不显示「用 Google 登录」
   const SCOPE = 'openid email profile https://www.googleapis.com/auth/drive.appdata';
+  const CAL = 'https://www.googleapis.com/auth/calendar.readonly';   // 读排班日历（只读）：要用的时候再单独申请
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem('gd.' + k); if (v === null) localStorage.removeItem('gd.' + k); else localStorage.setItem('gd.' + k, v); } catch (e) { return null; } };
   let tok = null, tokExp = 0, client = null, loading = null;
   try { const t = JSON.parse(LS('tok') || 'null'); if (t && t.exp > Date.now() + 60e3) { tok = t.t; tokExp = t.exp; } } catch (e) {}
@@ -22,14 +23,18 @@
     const u = user();
     client = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, hint: u ? u.email : undefined,
       callback: r => { const p = pend; pend = null; if (!p) return;
-        if (r && r.access_token) { tok = r.access_token; tokExp = Date.now() + (+r.expires_in || 3600) * 1000; LS('tok', JSON.stringify({ t: tok, exp: tokExp })); p[0](tok); }
+        if (r && r.access_token) { tok = r.access_token; tokExp = Date.now() + (+r.expires_in || 3600) * 1000; LS('tok', JSON.stringify({ t: tok, exp: tokExp }));
+          if (r.scope && /calendar/.test(r.scope)) LS('cal', '1'); else if (pendCal) LS('cal', '');   // 记住有没有读日历的权限
+          p[0](tok); }
         else p[1](new Error(r && r.error === 'access_denied' ? 'Access was not allowed' : (r && (r.error_description || r.error)) || 'Cancelled')); },
       error_callback: e => { const p = pend; pend = null; if (p) p[1](new Error(e && e.type === 'popup_failed_to_open' ? 'The Google window was blocked — allow pop-ups for this site and try again' : e && e.type === 'popup_closed' ? 'The Google window was closed' : (e && e.type) || 'Cancelled')); } });
     return client;
   }
   function preload() { if (CLIENT_ID) lib().then(mkClient, () => {}); }
-  function ask(prompt) {   // 必须在点按钮的那一刻调用
-    if (mkClient()) return new Promise((ok, no) => { pend = [ok, no]; client.requestAccessToken({ prompt: prompt }); });
+  let pendCal = false;
+  function ask(prompt, cal) {   // 必须在点按钮的那一刻调用；cal = 同时要读日历的权限
+    const sc = SCOPE + (cal || LS('cal') === '1' ? ' ' + CAL : ''); pendCal = !!cal;
+    if (mkClient()) return new Promise((ok, no) => { pend = [ok, no]; client.requestAccessToken({ prompt: prompt, scope: sc }); });
     // 登录程序还没准备好（网太慢）：先下载，这次可能会被拦，提示再点一次
     return lib().then(() => { mkClient(); throw new Error('Google sign-in is ready now — please tap the button again'); });
   }
@@ -41,7 +46,7 @@
     const j = await r.json(); if (!j.email) throw new Error('No Google account');
     const u = { email: j.email, name: j.name || '', pic: j.picture || '' }; LS('user', JSON.stringify(u)); return u;
   }
-  function signOut() { client = null; try { if (tok && window.google && google.accounts) google.accounts.oauth2.revoke(tok, () => {}); } catch (e) {} tok = null; tokExp = 0; ['tok', 'user', 'fid.logbook.json'].forEach(k => LS(k, null)); }
+  function signOut() { client = null; LS('cal', null); try { if (tok && window.google && google.accounts) google.accounts.oauth2.revoke(tok, () => {}); } catch (e) {} tok = null; tokExp = 0; ['tok', 'user', 'fid.logbook.json'].forEach(k => LS(k, null)); }
   // 后台同步时用：令牌一小时过期；过期了不弹窗（会被拦），返回 null，界面上提示「点一下重新连接 Google」
   function token() { return tok && tokExp > Date.now() + 60e3 ? tok : null; }
   const need = () => !!user() && !token();
@@ -53,6 +58,8 @@
     if (r.status === 401) { tok = null; LS('tok', null); const e = new Error('Google sign-in expired'); e.code = 'reauth'; throw e; }
     if (!r.ok) {   // 把谷歌说的原因翻成人话
       let m = ''; try { const j = await r.json(); m = (j.error && (j.error.message || '')) + ' ' + JSON.stringify((j.error && j.error.errors) || ''); } catch (e) {}
+      if (/(accessNotConfigured|has not been used|is disabled|SERVICE_DISABLED)/i.test(m) && /calendar/i.test(m + url)) throw new Error('Google Calendar API is not enabled in the CrewDeck Google Cloud project (APIs & Services → Library → Google Calendar API → Enable)');
+      if (/insufficient|scope/i.test(m) && /calendar/i.test(url)) { LS('cal', ''); throw new Error('Calendar permission was not given — tap “Connect calendar” and tick the calendar box'); }
       if (/accessNotConfigured|has not been used|is disabled|SERVICE_DISABLED/i.test(m)) throw new Error('Google Drive API is not enabled in the CrewDeck Google Cloud project (APIs & Services → Library → Google Drive API → Enable)');
       if (/insufficient|scope/i.test(m)) throw new Error('Google Drive permission was not given — sign out, sign in again and tick the Google Drive box');
       throw new Error('Google Drive ' + r.status + (m.trim() ? ': ' + m.trim().slice(0, 160) : ''));
@@ -100,7 +107,35 @@
     return { ok: true, entries: out, set: D.set, setU: +D.setU || 0, url: '', drive: true, t: Date.now() };
   }
 
-  window.GD = { on: !!CLIENT_ID, user, signIn, signOut, token, need, get, put, lbsync, preload, reconnect: () => ask('') };
+  const FLIGHT_TITLE = /^\s*(?:(?:DH|DHD|PAX|POS)\s+)?(?:[A-Z]{2}\s?)?\d{1,5}[A-Z]?\s*[-–—\s]\s*[A-Z]{3}\b/;
+  const DUTY_CODE = /\b(SIM|FFS|LOFT|LPC|OPC|SBY|STBY|ASBY|HSBY|RSV|GRD|GND|TRG|CRM|SEP|DGR|OFF|DO|RDO|AL|LV|REST)\b/;
+  const DUTY_WORD = /simulator|stand\s?by|reserve|ground|training|course|classroom|leave|vacation|day off|rest day|medical|visa/i;
+  const legsOnly = d => String(d || '').split(/\r?\n/).map(l => l.trim()).filter(l => /^(?:(?:DH|DHD|PAX|POS)\s+)?(?:[A-Z]{2}\s?)?\d{1,5}[A-Z]?$/i.test(l) || /^[A-Z]{3}\s*[-–]\s*\d{1,2}\s+[A-Z]{3}/i.test(l) || /^(?:CS|CALLSIGN)\b/i.test(l)).join('\n').slice(0, 3000);
+  const calOn = () => LS('cal') === '1';
+  async function connectCal() { await ask('', true); if (!calOn()) throw new Error('Calendar permission was not given — tick the calendar box on the Google screen'); return true; }
+  // 读所有能看的日历 → 和后台 events_ 一样的格式
+  async function events(from, to) {
+    const cl = await (await api('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader&fields=items(id,summary,selected,primary)')).json();
+    const cals = (cl.items || []).filter(c => c.primary || c.selected !== false), out = [], seen = {};
+    for (const c of cals) {
+      let pt = '';
+      do {
+        const u = 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent(c.id) + '/events?singleEvents=true&orderBy=startTime&maxResults=2500&timeMin=' + encodeURIComponent(new Date(from).toISOString()) + '&timeMax=' + encodeURIComponent(new Date(to).toISOString()) + '&fields=items(summary,description,location,start,end,status),nextPageToken' + (pt ? '&pageToken=' + pt : '');
+        const j = await (await api(u)).json(); pt = j.nextPageToken || '';
+        (j.items || []).forEach(ev => { if (ev.status === 'cancelled') return;
+          const title = String(ev.summary || '').trim(), desc = String(ev.description || ''), allDay = !!(ev.start && ev.start.date);
+          const isFlight = !allDay && FLIGHT_TITLE.test(title.toUpperCase()), isDuty = !isFlight && (/crewpulse/i.test(desc) || DUTY_CODE.test(title) || DUTY_WORD.test(title));
+          if (!isFlight && !isDuty) return;   // 私人日程：不要
+          const st = new Date(ev.start.dateTime || ev.start.date + 'T00:00:00Z').toISOString(), en = new Date(ev.end.dateTime || ev.end.date + 'T00:00:00Z').toISOString(), k = title.toUpperCase() + '|' + st;
+          if (seen[k]) return; seen[k] = 1;
+          out.push({ title: title.slice(0, 60), start: st, end: en, allDay, kind: isFlight ? 'flight' : 'duty', location: isFlight ? String(ev.location || '') : '', description: isFlight ? legsOnly(desc) : '' }); });
+      } while (pt);
+    }
+    out.sort((a, b) => a.start < b.start ? -1 : 1); return out;
+  }
+  // 和后台 roster 一样：记录本的执勤统计、模拟机自动记录用
+  async function roster(days) { const now = Date.now(); return (await events(now - (days || 400) * 864e5, now + 40 * 864e5)).map(e => ({ t: e.title, s: Date.parse(e.start), e: Date.parse(e.end), a: e.allDay ? 1 : 0, k: e.kind })); }
+  window.GD = { on: !!CLIENT_ID, user, signIn, signOut, token, need, get, put, lbsync, preload, reconnect: () => ask(''), calOn, connectCal, events, roster };
   // 打开 App 就先把谷歌登录程序准备好（没用后台口令的设备才需要）
   if (CLIENT_ID) { if (document.readyState === 'complete') setTimeout(preload, 500); else window.addEventListener('load', () => setTimeout(preload, 500)); }
 })();
