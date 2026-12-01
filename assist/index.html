@@ -175,6 +175,11 @@ button{font-family:inherit}
 #sheet td,#sheet th{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left}
 details summary{cursor:pointer;color:var(--blue);font-size:12px;margin-top:3px}
 /* 载入 */
+/* 顶部的「用 Google 登录」：白底、谷歌四色 G，一眼能看到 */
+.gbtn{background:#fff!important;color:#1f1f1f!important;border:1px solid #dadce0!important;font-weight:700;white-space:nowrap}
+.gbtn .g{font-weight:900;background:conic-gradient(from -45deg,#ea4335 0 25%,#4285f4 0 50%,#34a853 0 75%,#fbbc05 0);-webkit-background-clip:text;background-clip:text;color:transparent;margin-right:5px}
+.gbtn.on{background:#e6f4ea!important;border-color:#a8dab5!important;color:#137333!important}
+.gbtn.warn{background:#fef7e0!important;border-color:#f9d36b!important;color:#8a5a00!important}
 #load{position:fixed;top:0;right:0;bottom:0;left:0;z-index:3000;background:var(--bg);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:20px}
 #load.open{display:block}
 #load-x{position:fixed;top:max(12px,env(safe-area-inset-top));right:14px;z-index:3001;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:22px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
@@ -476,6 +481,7 @@ html.pro #b-iv{display:none!important}
     <span id="atdbox"><span style="font-size:12px;color:var(--dim)">ATD</span><input id="atd" inputmode="numeric" maxlength="4" placeholder="HHMM"><select id="atd-day" title="起飞日期（UTC）"></select><span style="font-size:12px;color:var(--dim)">Z</span><button class="btn sm pri" id="b-atdok" data-i="确定|OK"></button></span><button class="btn sm" id="zfw" title="实际无油重量：点一下输入；不点就用 OFP 的">ZFW —</button>
     <span id="utc" class="num">--:--<small>UTC</small></span>
         <span id="swbox"><span class="sw" id="sw-wp"><b></b><span data-i="航路点|Waypoints"></span></span><span class="sw" id="sw-side"><b></b><span data-i="备降场|Airports"></span></span><span class="pfbox"><span class="sw" id="sw-pf"><b></b><span data-i="起落|My T/O·LDG"></span></span><span id="pf-more" title="细选">⋯</span><span id="pf-menu"></span></span></span>
+    <button class="btn sm gbtn" id="b-g" style="display:none"></button>
     <button class="btn sm" id="b-theme" style="min-width:38px"></button>
     <button class="btn sm" id="b-lang" style="min-width:52px"></button>
   </div>
@@ -612,8 +618,24 @@ function applyLang() {
   $('b-lang').textContent = { zh: '中', en: 'EN', both: '中/EN' }[LANG];
   document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-CN';
 }
-function setLang(l) { LANG = l; lsSet('lang', l); applyLang(); if (typeof drawRoute === 'function') { drawLegend(); lastList = 0; tick(); } }
+function setLang(l) { LANG = l; lsSet('lang', l); applyLang(); try { gBtn(); } catch (e) {} if (typeof drawRoute === 'function') { drawLegend(); lastList = 0; tick(); } }
 $('b-lang').onclick = () => setLang({ zh: 'en', en: 'both', both: 'zh' }[LANG]);
+// 顶部「用 Google 登录」：没有后台口令的设备才显示；登录后记录本存在自己的 Google Drive，iPad 和手机同步
+function gBtn() {
+  const b = $('b-g'); if (!b) return;
+  if (!window.GD || !GD.on || lsGet('key')) { b.style.display = 'none'; return; }
+  const u = GD.user(); b.style.display = '';
+  if (!u) { b.className = 'btn sm gbtn'; b.innerHTML = '<span class="g">G</span>' + th('用 Google 登录', 'Sign in with Google'); b.title = ''; }
+  else if (GD.need()) { b.className = 'btn sm gbtn warn'; b.innerHTML = '<span class="g">G</span>' + th('重新连接', 'Reconnect'); b.title = u.email; }
+  else { b.className = 'btn sm gbtn on'; b.innerHTML = '☁️ ' + esc((u.name || u.email).split(/[ @]/)[0]); b.title = u.email + ' · ' + tt('记录本已同步到你的 Google Drive', 'Logbook syncs to your Google Drive'); }
+}
+$('b-g').onclick = () => {
+  const u = GD.user();
+  if (!u) { GD.signIn().then(x => { toast('✅ ' + th('已登录 ', 'Signed in as ') + esc(x.email) + ' · ' + th('记录本同步中…', 'syncing logbook…'), 3500); gBtn(); try { LBK.cloud(); } catch (e) {} }, e => { toast('⚠️ ' + esc(e.message), 6000); gBtn(); }); return; }
+  if (GD.need()) { GD.reconnect().then(() => { gBtn(); try { LBK.cloud(); } catch (e) {} }, e => toast('⚠️ ' + esc(e.message), 6000)); return; }
+  if (confirm(tt('退出 Google（' + u.email + '）？记录本还留在这台设备和你的 Google Drive 里。', 'Sign out of Google (' + u.email + ')? Your logbook stays on this device and in your Google Drive.'))) { GD.signOut(); gBtn(); }
+};
+gBtn(); setInterval(gBtn, 30000);
 applyLang();
 
 // 大圆距离（海里）、方位
@@ -1721,7 +1743,7 @@ function setFix(fx) {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v124';
+const APPV = 'v125';
 // 产品版（卖给别的飞行员）：用他自己的后台；面试题库等只给我自己的功能隐藏
 const PRO = window.__ED === 'pro' || lsGet('ed') === 'pro'; if (PRO) document.documentElement.classList.add('pro');
 const DEF_CLOCK = PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';

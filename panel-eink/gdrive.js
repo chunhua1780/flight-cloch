@@ -44,33 +44,49 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     });
     return loading;
   }
+  var pend = null;
+  function mkClient() {
+    if (client || !(window.google && google.accounts && google.accounts.oauth2)) return client;
+    var u = user();
+    client = google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID,
+      scope: SCOPE,
+      hint: u ? u.email : undefined,
+      callback: function callback(r) {
+        var p = pend;
+        pend = null;
+        if (!p) return;
+        if (r && r.access_token) {
+          tok = r.access_token;
+          tokExp = Date.now() + (+r.expires_in || 3600) * 1000;
+          LS('tok', JSON.stringify({
+            t: tok,
+            exp: tokExp
+          }));
+          p[0](tok);
+        } else p[1](new Error(r && r.error === 'access_denied' ? 'Access was not allowed' : r && (r.error_description || r.error) || 'Cancelled'));
+      },
+      error_callback: function error_callback(e) {
+        var p = pend;
+        pend = null;
+        if (p) p[1](new Error(e && e.type === 'popup_failed_to_open' ? 'The Google window was blocked — allow pop-ups for this site and try again' : e && e.type === 'popup_closed' ? 'The Google window was closed' : e && e.type || 'Cancelled'));
+      }
+    });
+    return client;
+  }
+  function preload() {
+    if (CLIENT_ID) lib().then(mkClient, function () {});
+  }
   function ask(prompt) {
-    return lib().then(function () {
-      return new Promise(function (ok, no) {
-        var u = user();
-        client = google.accounts.oauth2.initTokenClient({
-          client_id: CLIENT_ID,
-          scope: SCOPE,
-          hint: u ? u.email : undefined,
-          callback: function callback(r) {
-            if (r && r.access_token) {
-              tok = r.access_token;
-              tokExp = Date.now() + (+r.expires_in || 3600) * 1000;
-              LS('tok', JSON.stringify({
-                t: tok,
-                exp: tokExp
-              }));
-              ok(tok);
-            } else no(new Error(r && r.error || 'cancelled'));
-          },
-          error_callback: function error_callback(e) {
-            return no(new Error(e && e.type || 'cancelled'));
-          }
-        });
-        client.requestAccessToken({
-          prompt: prompt
-        });
+    if (mkClient()) return new Promise(function (ok, no) {
+      pend = [ok, no];
+      client.requestAccessToken({
+        prompt: prompt
       });
+    });
+    return lib().then(function () {
+      mkClient();
+      throw new Error('Google sign-in is ready now — please tap the button again');
     });
   }
   function user() {
@@ -96,7 +112,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             throw new Error('Google sign-in is not set up yet');
           case 1:
             _context.n = 2;
-            return ask(user() ? '' : 'consent');
+            return ask(user() ? '' : 'select_account');
           case 2:
             _context.n = 3;
             return fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
@@ -129,6 +145,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _signIn.apply(this, arguments);
   }
   function signOut() {
+    client = null;
     try {
       if (tok && window.google && google.accounts) google.accounts.oauth2.revoke(tok, function () {});
     } catch (e) {}
@@ -429,8 +446,14 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     get: get,
     put: put,
     lbsync: lbsync,
+    preload: preload,
     reconnect: function reconnect() {
       return ask('');
     }
   };
+  if (CLIENT_ID) {
+    if (document.readyState === 'complete') setTimeout(preload, 500);else window.addEventListener('load', function () {
+      return setTimeout(preload, 500);
+    });
+  }
 })();

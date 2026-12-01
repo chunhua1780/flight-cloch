@@ -16,24 +16,32 @@
     loading = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = () => ok(); s.onerror = () => { loading = null; no(new Error('Could not load Google sign-in')); }; document.head.appendChild(s); });
     return loading;
   }
-  function ask(prompt) {   // 弹出谷歌的授权窗口（必须在点按钮时调用，否则会被浏览器拦）
-    return lib().then(() => new Promise((ok, no) => {
-      const u = user();
-      client = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, hint: u ? u.email : undefined,
-        callback: r => { if (r && r.access_token) { tok = r.access_token; tokExp = Date.now() + (+r.expires_in || 3600) * 1000; LS('tok', JSON.stringify({ t: tok, exp: tokExp })); ok(tok); } else no(new Error((r && r.error) || 'cancelled')); },
-        error_callback: e => no(new Error((e && e.type) || 'cancelled')) });
-      client.requestAccessToken({ prompt: prompt });
-    }));
+  let pend = null;   // 这一次登录的 [成功, 失败]
+  function mkClient() {
+    if (client || !(window.google && google.accounts && google.accounts.oauth2)) return client;
+    const u = user();
+    client = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, hint: u ? u.email : undefined,
+      callback: r => { const p = pend; pend = null; if (!p) return;
+        if (r && r.access_token) { tok = r.access_token; tokExp = Date.now() + (+r.expires_in || 3600) * 1000; LS('tok', JSON.stringify({ t: tok, exp: tokExp })); p[0](tok); }
+        else p[1](new Error(r && r.error === 'access_denied' ? 'Access was not allowed' : (r && (r.error_description || r.error)) || 'Cancelled')); },
+      error_callback: e => { const p = pend; pend = null; if (p) p[1](new Error(e && e.type === 'popup_failed_to_open' ? 'The Google window was blocked — allow pop-ups for this site and try again' : e && e.type === 'popup_closed' ? 'The Google window was closed' : (e && e.type) || 'Cancelled')); } });
+    return client;
+  }
+  function preload() { if (CLIENT_ID) lib().then(mkClient, () => {}); }
+  function ask(prompt) {   // 必须在点按钮的那一刻调用
+    if (mkClient()) return new Promise((ok, no) => { pend = [ok, no]; client.requestAccessToken({ prompt: prompt }); });
+    // 登录程序还没准备好（网太慢）：先下载，这次可能会被拦，提示再点一次
+    return lib().then(() => { mkClient(); throw new Error('Google sign-in is ready now — please tap the button again'); });
   }
   function user() { try { return JSON.parse(LS('user') || 'null'); } catch (e) { return null; } }
   async function signIn() {
     if (!CLIENT_ID) throw new Error('Google sign-in is not set up yet');
-    await ask(user() ? '' : 'consent');
+    await ask(user() ? '' : 'select_account');
     const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + tok } });
     const j = await r.json(); if (!j.email) throw new Error('No Google account');
     const u = { email: j.email, name: j.name || '', pic: j.picture || '' }; LS('user', JSON.stringify(u)); return u;
   }
-  function signOut() { try { if (tok && window.google && google.accounts) google.accounts.oauth2.revoke(tok, () => {}); } catch (e) {} tok = null; tokExp = 0; ['tok', 'user', 'fid.logbook.json'].forEach(k => LS(k, null)); }
+  function signOut() { client = null; try { if (tok && window.google && google.accounts) google.accounts.oauth2.revoke(tok, () => {}); } catch (e) {} tok = null; tokExp = 0; ['tok', 'user', 'fid.logbook.json'].forEach(k => LS(k, null)); }
   // 后台同步时用：令牌一小时过期；过期了不弹窗（会被拦），返回 null，界面上提示「点一下重新连接 Google」
   function token() { return tok && tokExp > Date.now() + 60e3 ? tok : null; }
   const need = () => !!user() && !token();
@@ -87,5 +95,7 @@
     return { ok: true, entries: out, set: D.set, setU: +D.setU || 0, url: '', drive: true, t: Date.now() };
   }
 
-  window.GD = { on: !!CLIENT_ID, user, signIn, signOut, token, need, get, put, lbsync, reconnect: () => ask('') };
+  window.GD = { on: !!CLIENT_ID, user, signIn, signOut, token, need, get, put, lbsync, preload, reconnect: () => ask('') };
+  // 打开 App 就先把谷歌登录程序准备好（没用后台口令的设备才需要）
+  if (CLIENT_ID) { if (document.readyState === 'complete') setTimeout(preload, 500); else window.addEventListener('load', () => setTimeout(preload, 500)); }
 })();
