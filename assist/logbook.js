@@ -220,8 +220,18 @@
     const u = GD.user(), key = typeof lsGet === 'function' && lsGet('key');
     return '<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line,#ccd);border-radius:10px"><b>☁️ ' + T('云端同步', 'Cloud sync') + '</b> ' +
       (key ? '<span class="ldim">' + T('正在用你自己的后台（Google 表格）同步。', 'Syncing through your own backend (Google Sheet).') + '</span>'
-        : u ? '<span class="ldim">Google · ' + esc(u.email) + ' — ' + T('记录本存在你自己 Google Drive 的应用专用文件夹里，别人看不到。', 'stored in a private app folder in your own Google Drive.') + '</span> <button class="btn sm" onclick="LBK.gOut()">' + T('退出', 'Sign out') + '</button>'
+        : u ? '<span class="ldim">Google · ' + esc(u.email) + ' — ' + T('记录本存在你自己 Google Drive 的应用专用文件夹里，别人看不到。', 'stored in a private app folder in your own Google Drive.') + '</span> <button class="btn sm" onclick="LBK.gOut()">' + T('退出', 'Sign out') + '</button>' + autoBox()
         : '<span class="ldim">' + T('登录后，记录本在你所有设备之间同步，存在你自己的 Google Drive。', 'Sign in to sync your logbook across devices, stored in your own Google Drive.') + '</span> <button class="btn sm" onclick="LBK.gIn()" style="font-weight:700">G&nbsp; ' + T('用 Google 登录', 'Sign in with Google') + '</button>') + '</div>';
+  }
+  // 自动记录本（我们的服务器每 5 分钟查 ADS-B，设备关着也记）：状态从 crewdeck.app 查
+  let AUTO = null, autoAt = 0;
+  function autoCheck() { if (!window.GD || !GD.token() || Date.now() - autoAt < 120e3) return; autoAt = Date.now();
+    fetch('https://crewdeck.app/api/auto/status', { headers: { Authorization: 'Bearer ' + GD.token() } }).then(r => r.json()).then(j => { AUTO = j; if ($('lb').classList.contains('open')) render(); }).catch(() => {}); }
+  function autoBox() {
+    autoCheck(); const on = AUTO && AUTO.on, url = 'https://crewdeck.app/auto/?ret=' + encodeURIComponent(location.href.split('#')[0]);
+    return '<div style="margin-top:10px"><b>⚡ ' + T('自动记录本（ADS-B）', 'Automatic logbook (ADS-B)') + '</b> ' + (on
+      ? '<span style="color:#178a55;font-weight:700">' + T('已开启', 'ON') + '</span> <span class="ldim">' + T('设备关着也会自动记下每一班的撤轮挡、起飞、落地、挡轮挡。', 'Every flight is logged from ADS-B, even with your devices off.') + (AUTO.checked ? ' ' + T('上次检查 ', 'Last check ') + new Date(AUTO.checked).toISOString().slice(11, 16) + 'Z' : '') + '</span> <button class="btn sm" onclick="LBK.autoOff()">' + T('关闭', 'Turn off') + '</button>'
+      : (AUTO && AUTO.err ? '<span style="color:#c62828">' + esc(AUTO.err) + '</span> ' : '') + '<span class="ldim">' + T('开启后，排班里的每一班都会自动记进记录本，设备关着也行。', 'Log every flight in your roster automatically, even with your devices off.') + '</span> <a class="btn sm" style="font-weight:700" href="' + url + '">' + T('开启', 'Turn on') + '</a>') + '</div>';
   }
   const BF = [['block', '总飞行时间', 'Total time'], ['pic', '机长时间', 'PIC'], ['cop', '副驾驶时间', 'Co-pilot'], ['night', '夜航时间', 'Night'], ['ifr', '仪表时间', 'IFR'], ['toD', '起飞 昼', 'T/O day', 1], ['toNn', '起飞 夜', 'T/O night', 1], ['ldD', '着陆 昼', 'Ldg day', 1], ['ldNn', '着陆 夜', 'Ldg night', 1]];
   const pmin = v => { v = String(v || '').trim(); if (!v) return 0; let m; if ((m = /^(\d+)[:：h ](\d{1,2})$/.exec(v))) return +m[1] * 60 + +m[2]; if (/^\d+(\.\d+)?$/.test(v)) return Math.round(+v * 60); return null; };
@@ -307,6 +317,8 @@
     cloud() { if (cloudMsg === 'reauth' && window.GD) GD.reconnect().then(() => cloud(false), () => {}); else cloud(false); },
     // 用 Google 登录：必须在点按钮时调用（谷歌的窗口才不会被拦）
     gIn() { GD.signIn().then(u => { toast('✅ ' + T('已登录 ', 'Signed in as ') + u.email, 3000); SY.at = 0; sv('fa.lbsync', SY); render(); cloud(false); }, e => toast('⚠️ ' + e.message, 4000)); },
+    autoOff() { if (!confirm(T('关闭自动记录本？以后的航班不会再自动记录（已经记下的都保留）。', 'Turn off the automatic logbook? Future flights won\'t be logged automatically (existing records stay).'))) return;
+      fetch('https://crewdeck.app/api/auto/off', { method: 'POST', headers: { Authorization: 'Bearer ' + GD.token() } }).then(r => r.json()).then(j => { AUTO = j; render(); toast(T('已关闭', 'Turned off'), 2500); }).catch(e => toast('⚠️ ' + e.message)); },
     gOut() { if (!confirm(T('退出 Google？记录本还留在这台设备上，也还在你的 Google Drive 里。', 'Sign out of Google? Your logbook stays on this device and in your Google Drive.'))) return; GD.signOut(); render(); chip(); },
     calc, sunAlt, all: () => LB
   };
