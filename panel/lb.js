@@ -56,7 +56,7 @@ function lbFromLeg(L) {
   lbPut(e); return e;
 }
 // ---------- 和 iPad 一样的计算：总时间、空中、夜航（太阳高度）、起降昼夜、机长 / 副驾驶 ----------
-const lbSet = () => { let S = {}; try { S = JSON.parse(ls('lbset') || '{}'); } catch (e) {} if (ls('lbfmt')) S.fmt = ls('lbfmt'); return Object.assign({ fmt: 'caac', role: 'CAPT', name: '', lic: '', night: 'auto', bf: {} }, S); };
+const lbSet = () => { let S = {}; try { S = JSON.parse(ls('lbset') || '{}'); } catch (e) {} if (ls('lbfmt')) S.fmt = ls('lbfmt'); S = Object.assign({ fmt: 'easa', role: 'CAPT', name: '', lic: '', night: 'auto', bf: {} }, S); S.fmt = LBFMT.norm(S.fmt); return S; };
 const lbThr = S => S.night === 'sun' ? -0.833 : S.night === 'civil' ? -6 : S.fmt === 'caac' ? -0.833 : -6;   // 中国民航：日落到日出；EASA/ICAO：昏影终到晨光始
 function lbPos(e, t) { if (t <= e.to || !e.pts || e.pts.length < 2) return t <= e.to || !e.pts ? e.dp : e.ap; if (t >= e.ldg) return e.ap;
   const P = e.pts, plan = P[P.length - 1][2] || 1, m = (t - e.to) / Math.max(MIN, e.ldg - e.to) * plan;
@@ -74,7 +74,7 @@ function lbCalc(e, S) {
 const z2 = n => String(n).padStart(2, '0'), lbHC = t => t ? z2(new Date(t).getUTCHours()) + ':' + z2(new Date(t).getUTCMinutes()) : '', lbH = m => m ? Math.floor(m / 60) + ':' + z2(m % 60) : '';
 const lbD = t => { if (!t) return ''; const d = new Date(t); return d.getUTCFullYear() + '-' + z2(d.getUTCMonth() + 1) + '-' + z2(d.getUTCDate()); }, lbDs = t => { if (!t) return ''; const d = new Date(t); return z2(d.getUTCDate()) + '/' + z2(d.getUTCMonth() + 1) + '/' + String(d.getUTCFullYear()).slice(2); };
 const LBF = ['block', 'air', 'pic', 'cop', 'night', 'ifr', 'toD', 'toNn', 'ldD', 'ldNn'];
-// 表格：中国民航（CCAR-61）或 Jeppesen（EASA / ICAO）——和 iPad 上一样的栏目
+// 表格：中国民航（CCAR-61）或国际格式（EASA / FAA / CASA / 加拿大，lbfmt.js）——和 iPad 上一样的栏目
 function lbTable(S, mon) {   // mon = 'YYYY-MM'：简短记录本（只这个月，下面合计 + 以前累计 + 总计）
   const tm = e => e.offB || e.date, inM = e => lbD(tm(e)).slice(0, 7) === mon;
   const ALL = LBK.slice().sort((a, b) => tm(a) - tm(b)), R = (mon ? ALL.filter(inM) : ALL).map(e => [e, lbCalc(e, S)]);
@@ -90,18 +90,19 @@ function lbTable(S, mon) {   // mon = 'YYYY-MM'：简短记录本（只这个月
     const fr = (lab, g, c) => '<tr class="' + c + '"><td colspan="10">' + lab + '</td><td class="b">' + lbH(g('block')) + '</td><td>' + lbH(g('air')) + '</td><td>' + lbH(g('pic')) + '</td><td>' + lbH(g('cop')) + '</td><td>' + lbH(g('night')) + '</td><td>' + lbH(g('ifr')) + '</td><td>' + g('toD') + '</td><td>' + g('toNn') + '</td><td>' + g('ldD') + '</td><td>' + g('ldNn') + '</td><td></td></tr>';
     return '<div class="lbh">飞行经历记录本</div><div class="tm">驾驶员：' + esc(S.name || '—') + ' · 执照号：' + esc(S.lic || '—') + ' · UTC · 夜间：' + (lbThr(S) < -3 ? '昏影终至晨光始' : '日落至日出') + '</div><div class="lbw"><table class="lbx">' + H + B + (mon ? fr(mon + ' 本月合计（' + R.length + ' 段）', tot, 'tot') + fr('以前累计（承前）', k => bf(k) + prev(k), 'bf') + fr('总计', k => tot(k) + bf(k) + prev(k), 'tot') : fr('本册合计（' + R.length + ' 段）', tot, 'tot') + (hasBf ? fr('以前累计（承前）', bf, 'bf') + fr('总计', k => tot(k) + bf(k), 'tot') : '')) + '</table></div>';
   }
-  const H = '<tr><th rowspan="2">DATE</th><th colspan="2">DEPARTURE</th><th colspan="2">ARRIVAL</th><th colspan="2">AIRCRAFT</th><th rowspan="2">MULTI-PILOT</th><th rowspan="2">TOTAL TIME</th><th rowspan="2">NAME PIC</th><th colspan="2">LANDINGS</th><th colspan="2">CONDITION</th><th colspan="2">FUNCTION</th><th rowspan="2">REMARKS</th></tr>'
-    + '<tr><th>PLACE</th><th>TIME</th><th>PLACE</th><th>TIME</th><th>MODEL</th><th>REG</th><th>DAY</th><th>NIGHT</th><th>NIGHT</th><th>IFR</th><th>PIC</th><th>CO-PILOT</th></tr>';
-  const B = R.map(([e, r]) => '<tr' + (LBQ[e.k] ? ' class="q"' : '') + '><td>' + lbDs(e.offB || e.date) + '</td><td>' + esc(e.dep) + '</td>' + tc(e, 'offB') + '<td>' + esc(e.arr) + '</td>' + tc(e, 'onB') + '<td>' + esc(e.type || '') + '</td><td>' + esc(e.reg || '') + '</td><td>' + lbH(r.block) + '</td><td class="b">' + lbH(r.block) + '</td><td>' + esc((e.role || S.role) === 'CAPT' ? 'SELF' : (e.pic || '')) + '</td><td>' + (r.ldD || '') + '</td><td>' + (r.ldNn || '') + '</td><td>' + lbH(r.night) + '</td><td>' + lbH(r.ifr) + '</td><td>' + lbH(r.pic) + '</td><td>' + lbH(r.cop) + '</td><td>' + esc([e.flt, e.rmk].filter(Boolean).join(' · ')) + '</td></tr>').join('');
-  const fr = (lab, g, c) => '<tr class="' + c + '"><td colspan="7">' + lab + '</td><td>' + lbH(g('block')) + '</td><td class="b">' + lbH(g('block')) + '</td><td></td><td>' + g('ldD') + '</td><td>' + g('ldNn') + '</td><td>' + lbH(g('night')) + '</td><td>' + lbH(g('ifr')) + '</td><td>' + lbH(g('pic')) + '</td><td>' + lbH(g('cop')) + '</td><td></td></tr>';
-  return '<div class="lbh">PILOT LOGBOOK</div><div class="tm">' + esc(S.name || '—') + ' · ' + esc(S.lic || '') + ' · UTC · night: ' + (lbThr(S) < -3 ? 'civil twilight' : 'sunset–sunrise') + '</div><div class="lbw"><table class="lbx">' + H + B + (mon ? fr('TOTAL ' + mon + ' (' + R.length + ')', tot, 'tot') + fr('TOTAL FROM PREVIOUS PAGES', k => bf(k) + prev(k), 'bf') + fr('TOTAL TIME', k => tot(k) + bf(k) + prev(k), 'tot') : fr('TOTAL THIS BOOK (' + R.length + ')', tot, 'tot') + (hasBf ? fr('TOTAL FROM PREVIOUS PAGES', bf, 'bf') + fr('TOTAL TIME', k => tot(k) + bf(k), 'tot') : '')) + '</table></div>';
+  // 国际格式（EASA / FAA / CASA / 加拿大）：栏目在 lbfmt.js，和 iPad 一样
+  R.forEach(([e, r]) => LBFMT.ext(r, e, S));
+  const foot = mon ? [['TOTAL ' + mon + ' (' + R.length + ')', tot, 'tot'], ['TOTAL FROM PREVIOUS PAGES', k => bf(k) + prev(k), 'bf'], ['TOTAL TIME', k => tot(k) + bf(k) + prev(k), 'tot']]
+    : [['TOTAL THIS BOOK (' + R.length + ')', tot, 'tot']].concat(hasBf ? [['TOTAL FROM PREVIOUS PAGES', bf, 'bf'], ['TOTAL TIME', k => tot(k) + bf(k), 'tot']] : []);
+  return '<div class="lbh">PILOT LOGBOOK · ' + LBFMT.F[S.fmt].short + '</div><div class="tm">' + esc(S.name || '—') + ' · ' + esc(S.lic || '') + ' · ' + LBFMT.F[S.fmt].rule + ' · UTC · night: ' + (lbThr(S) < -3 ? 'civil twilight' : 'sunset–sunrise') + '</div><div class="lbw">'
+    + LBFMT.table(S.fmt, R, { role: S.role, bare: 1, cls: 'lbx', time: tc, rowAttr: e => LBQ[e.k] ? ' class="q"' : '', foot }) + '</div>';
 }
 async function openLog() {
   const sh = $('sheet'); sh.style.display = 'block'; sh.scrollTop = 0;
   const paint = () => {
     const L = CUR, S = lbSet(), have = L && !L.noOfp && LBK.some(x => x.k === String(L.k).replace(/[^\w.-]/g, ''));
     sh.innerHTML = '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:17px">📒 ' + XS('飞行记录本', 'Logbook') + '</b><span style="flex:1"></span>'
-      + '<span class="btn sg' + (S.fmt === 'caac' ? ' on' : '') + '" data-fmt="caac">中国民航</span><span class="btn sg' + (S.fmt !== 'caac' ? ' on' : '') + '" data-fmt="jepp">Jeppesen</span><span class="btn" id="lb-a">📡 ADS-B</span><span class="btn" id="lb-x">✕</span></div>'
+      + LBFMT.LIST.map(([k, n]) => '<span class="btn sg' + (S.fmt === k ? ' on' : '') + '" data-fmt="' + k + '">' + (k === 'caac' ? '中国民航' : k === 'tc' ? 'Canada' : n.split(' ')[0]) + '</span>').join('') + '<span class="btn" id="lb-a">📡 ADS-B</span><span class="btn" id="lb-x">✕</span></div>'
       + '<div class="ok">' + esc(lbMsg) + (Object.keys(LBQ).length ? ' · ' + Object.keys(LBQ).length + XS(' 条改动等有网同步', ' change(s) waiting') : '') + '</div>'
       + (L && !L.noOfp && !have ? '<span class="btn" id="lb-add">＋ ' + XS('记下这班 ', 'Log this flight ') + esc(L.no) + ' ' + esc(L.ai) + '→' + esc(L.bi) + '</span>' : '')
       + '<div style="display:flex;gap:6px;margin:6px 0"><span class="btn sg' + (LBV !== 'tab' ? ' on' : '') + '" data-lbv="sum">📊 ' + XS('最近 + 统计', 'Recent + stats') + '</span><span class="btn sg' + (LBV === 'tab' ? ' on' : '') + '" data-lbv="tab">📒 ' + XS('完整记录本', 'Full logbook') + '</span><span class="btn sg' + (LBV === 'mon' ? ' on' : '') + '" data-lbv="mon">🗓 ' + XS('简短记录本（按月）', 'Short logbook (month)') + '</span></div>'

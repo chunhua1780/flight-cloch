@@ -1,3 +1,4 @@
+function _callSpread(a, e, l) { return a.apply(e, l); }
 (function (root) {
   'use strict';
 
@@ -254,7 +255,7 @@
     var ms = Object.keys(S.M).map(Number).sort(function (a, b) {
         return b - a;
       }).slice(0, 12),
-      mx = Math.max.apply(Math, [1].concat(ms.map(function (k) {
+      mx = _callSpread(Math.max, Math, [1].concat(ms.map(function (k) {
         return Math.max(S.M[k].blk, S.M[k].duty);
       })));
     h += '<h4>📊 ' + X('每月统计（最近 12 个月，迪拜时间）', 'Monthly (last 12 months, Dubai time)') + '</h4>';

@@ -1,3 +1,4 @@
+function _callSpread(a, e, l) { return a.apply(e, l); }
 function _createForOfIteratorHelperLoose(r, e) { var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (t) return (t = t.call(r)).next.bind(t); if (Array.isArray(r) || (t = _unsupportedIterableToArray(r)) || e && r && "number" == typeof r.length) { t && (r = t); var o = 0; return function () { return o >= r.length ? { done: !0 } : { done: !1, value: r[o++] }; }; } throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
 function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
 function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
@@ -302,7 +303,7 @@ function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length)
     if (c.cavok) p.push('CAVOK');else {
       if (c.vis != null) p.push(visEn(c.vis));
       if (c.wx && c.wx.length) p.push(c.wx.join(' '));
-      if (c.ceil != null) p.push('ceiling ' + c.ceil + ' ft');else if (c.clouds && c.clouds.length) p.push('cloud ' + Math.min.apply(Math, c.clouds.map(function (x) {
+      if (c.ceil != null) p.push('ceiling ' + c.ceil + ' ft');else if (c.clouds && c.clouds.length) p.push('cloud ' + _callSpread(Math.min, Math, c.clouds.map(function (x) {
         return x.h;
       })) + ' ft+, no ceiling');
       if (c.cb) p.push('CB');
@@ -322,7 +323,7 @@ function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length)
     if (c.cavok) p.push('天气很好（CAVOK）');else {
       if (c.vis != null) p.push(visTxt(c.vis));
       if (c.wx && c.wx.length) p.push(c.wx.map(wxzh).join('、'));
-      if (c.ceil != null) p.push('云底 ' + c.ceil + ' 英尺');else if (c.clouds && c.clouds.length) p.push('云高 ' + Math.min.apply(Math, c.clouds.map(function (x) {
+      if (c.ceil != null) p.push('云底 ' + c.ceil + ' 英尺');else if (c.clouds && c.clouds.length) p.push('云高 ' + _callSpread(Math.min, Math, c.clouds.map(function (x) {
         return x.h;
       })) + ' 英尺以上，不成云底');
       if (c.cb) p.push('有积雨云 CB');
