@@ -105,64 +105,119 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
       return null;
     }
   }
-  function signIn() {
-    return _signIn.apply(this, arguments);
-  }
-  function _signIn() {
-    _signIn = _asyncToGenerator(_regenerator().m(function _callee() {
-      var r, j, u;
-      return _regenerator().w(function (_context) {
-        while (1) switch (_context.n) {
-          case 0:
-            if (CLIENT_ID) {
-              _context.n = 1;
-              break;
-            }
-            throw new Error('Google sign-in is not set up yet');
-          case 1:
-            _context.n = 2;
-            return ask(user() ? '' : 'select_account');
-          case 2:
-            _context.n = 3;
-            return fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-              headers: {
-                Authorization: 'Bearer ' + tok
-              }
-            });
-          case 3:
-            r = _context.v;
-            _context.n = 4;
-            return r.json();
-          case 4:
-            j = _context.v;
-            if (j.email) {
-              _context.n = 5;
-              break;
-            }
-            throw new Error('No Google account');
-          case 5:
-            u = {
-              email: j.email,
-              name: j.name || '',
-              pic: j.picture || ''
-            };
-            LS('user', JSON.stringify(u));
-            return _context.a(2, u);
-        }
-      }, _callee);
+  var AUTH = 'https://crewdeck.app/auth/app';
+  function took(d) {
+    if (!d || d.cdAuth !== 'ok' || !d.sess) return null;
+    LS('sess', d.sess);
+    LS('user', JSON.stringify({
+      email: d.email,
+      name: d.name || ''
     }));
-    return _signIn.apply(this, arguments);
+    if (d.cal) LS('cal', '1');
+    if (d.access_token) {
+      tok = d.access_token;
+      tokExp = Date.now() + Math.min(3300, +d.expires_in || 3300) * 1000;
+      LS('tok', JSON.stringify({
+        t: tok,
+        exp: tokExp
+      }));
+    }
+    return {
+      email: d.email,
+      name: d.name || ''
+    };
+  }
+  function signIn(cal) {
+    if (!CLIENT_ID) return Promise.reject(new Error('Google sign-in is not set up yet'));
+    var u = AUTH + '?o=' + encodeURIComponent(location.origin) + '&r=' + encodeURIComponent(location.href.split('#')[0]) + (cal || LS('cal') === '1' ? '&cal=1' : '');
+    var w = window.open(u, 'cdauth', 'width=480,height=680');
+    if (!w) {
+      location.href = u;
+      return new Promise(function () {});
+    }
+    return new Promise(function (ok, no) {
+      var done = function done(f, v) {
+        window.removeEventListener('message', on);
+        clearInterval(iv);
+        f(v);
+      };
+      var on = function on(ev) {
+        if (ev.origin !== 'https://crewdeck.app' || !ev.data || !ev.data.cdAuth) return;
+        var r = took(ev.data);
+        if (r) done(ok, r);else done(no, new Error(ev.data.cdAuth === 'cancel' ? 'Sign-in was cancelled' : 'Sign-in did not finish — please try again'));
+      };
+      window.addEventListener('message', on);
+      var iv = setInterval(function () {
+        if (w.closed) {
+          setTimeout(function () {
+            if (!LS('sess') || !token()) done(no, new Error('The sign-in window was closed'));else done(ok, user());
+          }, 600);
+          clearInterval(iv);
+        }
+      }, 700);
+    });
+  }
+  (function () {
+    var m = /[#&]cd=([^&]+)/.exec(location.hash);
+    if (!m) return;
+    try {
+      took(JSON.parse(decodeURIComponent(m[1])));
+    } catch (e) {}
+    history.replaceState(null, '', location.pathname + location.search);
+  })();
+  var ensuring = null;
+  function ensure() {
+    if (token()) return Promise.resolve(tok);
+    var s = LS('sess');
+    if (!s || !navigator.onLine) return Promise.resolve(null);
+    if (ensuring) return ensuring;
+    ensuring = fetch('https://crewdeck.app/api/session/token', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + s
+      }
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        return [r.status, j];
+      });
+    }).then(function (_ref) {
+      var st = _ref[0],
+        j = _ref[1];
+      ensuring = null;
+      if (j && j.ok && j.access_token) {
+        tok = j.access_token;
+        tokExp = Date.now() + Math.min(3300, +j.expires_in || 3300) * 1000;
+        LS('tok', JSON.stringify({
+          t: tok,
+          exp: tokExp
+        }));
+        if (j.cal) LS('cal', '1');
+        return tok;
+      }
+      if (st === 401) {
+        LS('sess', null);
+      }
+      return null;
+    }, function () {
+      ensuring = null;
+      return null;
+    });
+    return ensuring;
   }
   function signOut() {
+    var s = LS('sess');
+    if (s) fetch('https://crewdeck.app/api/session/logout', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + s
+      }
+    }).catch(function () {});
     client = null;
     LS('cal', null);
     LS('linked', null);
-    try {
-      if (tok && window.google && google.accounts) google.accounts.oauth2.revoke(tok, function () {});
-    } catch (e) {}
     tok = null;
     tokExp = 0;
-    ['tok', 'user', 'fid.logbook.json'].forEach(function (k) {
+    ['tok', 'user', 'sess', 'fid.logbook.json'].forEach(function (k) {
       return LS(k, null);
     });
   }
@@ -170,36 +225,39 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return tok && tokExp > Date.now() + 60e3 ? tok : null;
   }
   var need = function need() {
-    return !!user() && !token();
+    return !!user() && !token() && !LS('sess');
   };
   function api(_x, _x2) {
     return _api.apply(this, arguments);
   }
   function _api() {
-    _api = _asyncToGenerator(_regenerator().m(function _callee2(url, opt) {
+    _api = _asyncToGenerator(_regenerator().m(function _callee(url, opt) {
       var t, e, r, _e, m, j, _t;
-      return _regenerator().w(function (_context2) {
-        while (1) switch (_context2.p = _context2.n) {
+      return _regenerator().w(function (_context) {
+        while (1) switch (_context.p = _context.n) {
           case 0:
-            t = token();
+            _context.n = 1;
+            return ensure();
+          case 1:
+            t = _context.v;
             if (t) {
-              _context2.n = 1;
+              _context.n = 2;
               break;
             }
             e = new Error('Google sign-in expired');
             e.code = 'reauth';
             throw e;
-          case 1:
+          case 2:
             opt = opt || {};
             opt.headers = Object.assign({
               Authorization: 'Bearer ' + t
             }, opt.headers || {});
-            _context2.n = 2;
+            _context.n = 3;
             return fetch(url, opt);
-          case 2:
-            r = _context2.v;
+          case 3:
+            r = _context.v;
             if (!(r.status === 401)) {
-              _context2.n = 3;
+              _context.n = 4;
               break;
             }
             tok = null;
@@ -207,54 +265,54 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             _e = new Error('Google sign-in expired');
             _e.code = 'reauth';
             throw _e;
-          case 3:
+          case 4:
             if (r.ok) {
-              _context2.n = 12;
+              _context.n = 13;
               break;
             }
             m = '';
-            _context2.p = 4;
-            _context2.n = 5;
+            _context.p = 5;
+            _context.n = 6;
             return r.json();
-          case 5:
-            j = _context2.v;
-            m = (j.error && (j.error.message || '')) + ' ' + JSON.stringify(j.error && j.error.errors || '');
-            _context2.n = 7;
-            break;
           case 6:
-            _context2.p = 6;
-            _t = _context2.v;
+            j = _context.v;
+            m = (j.error && (j.error.message || '')) + ' ' + JSON.stringify(j.error && j.error.errors || '');
+            _context.n = 8;
+            break;
           case 7:
+            _context.p = 7;
+            _t = _context.v;
+          case 8:
             if (!(/(accessNotConfigured|has not been used|is disabled|SERVICE_DISABLED)/i.test(m) && /calendar/i.test(m + url))) {
-              _context2.n = 8;
+              _context.n = 9;
               break;
             }
             throw new Error('Google Calendar API is not enabled in the CrewDeck Google Cloud project (APIs & Services → Library → Google Calendar API → Enable)');
-          case 8:
+          case 9:
             if (!(/insufficient|scope/i.test(m) && /calendar/i.test(url))) {
-              _context2.n = 9;
+              _context.n = 10;
               break;
             }
             LS('cal', '');
             throw new Error('Calendar permission was not given — tap “Connect calendar” and tick the calendar box');
-          case 9:
+          case 10:
             if (!/accessNotConfigured|has not been used|is disabled|SERVICE_DISABLED/i.test(m)) {
-              _context2.n = 10;
+              _context.n = 11;
               break;
             }
             throw new Error('Google Drive API is not enabled in the CrewDeck Google Cloud project (APIs & Services → Library → Google Drive API → Enable)');
-          case 10:
+          case 11:
             if (!/insufficient|scope/i.test(m)) {
-              _context2.n = 11;
+              _context.n = 12;
               break;
             }
             throw new Error('Google Drive permission was not given — sign out, sign in again and tick the Google Drive box');
-          case 11:
-            throw new Error('Google Drive ' + r.status + (m.trim() ? ': ' + m.trim().slice(0, 160) : ''));
           case 12:
-            return _context2.a(2, r);
+            throw new Error('Google Drive ' + r.status + (m.trim() ? ': ' + m.trim().slice(0, 160) : ''));
+          case 13:
+            return _context.a(2, r);
         }
-      }, _callee2, null, [[4, 6]]);
+      }, _callee, null, [[5, 7]]);
     }));
     return _api.apply(this, arguments);
   }
@@ -262,31 +320,31 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _fileId.apply(this, arguments);
   }
   function _fileId() {
-    _fileId = _asyncToGenerator(_regenerator().m(function _callee3(name) {
+    _fileId = _asyncToGenerator(_regenerator().m(function _callee2(name) {
       var c, q, j, id;
-      return _regenerator().w(function (_context3) {
-        while (1) switch (_context3.n) {
+      return _regenerator().w(function (_context2) {
+        while (1) switch (_context2.n) {
           case 0:
             c = LS('fid.' + name);
             if (!c) {
-              _context3.n = 1;
+              _context2.n = 1;
               break;
             }
-            return _context3.a(2, c);
+            return _context2.a(2, c);
           case 1:
             q = encodeURIComponent("name='" + name + "' and trashed=false");
-            _context3.n = 2;
+            _context2.n = 2;
             return api('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,name)&q=' + q);
           case 2:
-            _context3.n = 3;
-            return _context3.v.json();
+            _context2.n = 3;
+            return _context2.v.json();
           case 3:
-            j = _context3.v;
+            j = _context2.v;
             id = j.files && j.files[0] && j.files[0].id;
             if (id) LS('fid.' + name, id);
-            return _context3.a(2, id || null);
+            return _context2.a(2, id || null);
         }
-      }, _callee3);
+      }, _callee2);
     }));
     return _fileId.apply(this, arguments);
   }
@@ -294,44 +352,44 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _get.apply(this, arguments);
   }
   function _get() {
-    _get = _asyncToGenerator(_regenerator().m(function _callee4(name) {
+    _get = _asyncToGenerator(_regenerator().m(function _callee3(name) {
       var id, _t2;
-      return _regenerator().w(function (_context4) {
-        while (1) switch (_context4.p = _context4.n) {
+      return _regenerator().w(function (_context3) {
+        while (1) switch (_context3.p = _context3.n) {
           case 0:
-            _context4.n = 1;
+            _context3.n = 1;
             return fileId(name);
           case 1:
-            id = _context4.v;
+            id = _context3.v;
             if (id) {
-              _context4.n = 2;
+              _context3.n = 2;
               break;
             }
-            return _context4.a(2, null);
+            return _context3.a(2, null);
           case 2:
-            _context4.p = 2;
-            _context4.n = 3;
+            _context3.p = 2;
+            _context3.n = 3;
             return api('https://www.googleapis.com/drive/v3/files/' + id + '?alt=media');
           case 3:
-            _context4.n = 4;
-            return _context4.v.json();
+            _context3.n = 4;
+            return _context3.v.json();
           case 4:
-            return _context4.a(2, _context4.v);
+            return _context3.a(2, _context3.v);
           case 5:
-            _context4.p = 5;
-            _t2 = _context4.v;
+            _context3.p = 5;
+            _t2 = _context3.v;
             if (!/404/.test(_t2.message)) {
-              _context4.n = 6;
+              _context3.n = 6;
               break;
             }
             LS('fid.' + name, null);
-            return _context4.a(2, null);
+            return _context3.a(2, null);
           case 6:
             throw _t2;
           case 7:
-            return _context4.a(2);
+            return _context3.a(2);
         }
-      }, _callee4, null, [[2, 5]]);
+      }, _callee3, null, [[2, 5]]);
     }));
     return _get.apply(this, arguments);
   }
@@ -339,21 +397,21 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _put.apply(this, arguments);
   }
   function _put() {
-    _put = _asyncToGenerator(_regenerator().m(function _callee5(name, obj) {
+    _put = _asyncToGenerator(_regenerator().m(function _callee4(name, obj) {
       var body, id, b, meta, mp, j;
-      return _regenerator().w(function (_context5) {
-        while (1) switch (_context5.n) {
+      return _regenerator().w(function (_context4) {
+        while (1) switch (_context4.n) {
           case 0:
             body = JSON.stringify(obj);
-            _context5.n = 1;
+            _context4.n = 1;
             return fileId(name);
           case 1:
-            id = _context5.v;
+            id = _context4.v;
             if (!id) {
-              _context5.n = 3;
+              _context4.n = 3;
               break;
             }
-            _context5.n = 2;
+            _context4.n = 2;
             return api('https://www.googleapis.com/upload/drive/v3/files/' + id + '?uploadType=media', {
               method: 'PATCH',
               headers: {
@@ -362,7 +420,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
               body: body
             });
           case 2:
-            return _context5.a(2, id);
+            return _context4.a(2, id);
           case 3:
             b = 'cd' + Math.random().toString(36).slice(2), meta = JSON.stringify({
               name: name,
@@ -370,7 +428,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
               mimeType: 'application/json'
             });
             mp = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta + '\r\n--' + b + '\r\nContent-Type: application/json\r\n\r\n' + body + '\r\n--' + b + '--';
-            _context5.n = 4;
+            _context4.n = 4;
             return api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
               method: 'POST',
               headers: {
@@ -379,14 +437,14 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
               body: mp
             });
           case 4:
-            _context5.n = 5;
-            return _context5.v.json();
+            _context4.n = 5;
+            return _context4.v.json();
           case 5:
-            j = _context5.v;
+            j = _context4.v;
             LS('fid.' + name, j.id);
-            return _context5.a(2, j.id);
+            return _context4.a(2, j.id);
         }
-      }, _callee5);
+      }, _callee4);
     }));
     return _put.apply(this, arguments);
   }
@@ -416,17 +474,17 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _lbsync.apply(this, arguments);
   }
   function _lbsync() {
-    _lbsync = _asyncToGenerator(_regenerator().m(function _callee6(j) {
+    _lbsync = _asyncToGenerator(_regenerator().m(function _callee5(j) {
       var D, R, out, _t3;
-      return _regenerator().w(function (_context6) {
-        while (1) switch (_context6.n) {
+      return _regenerator().w(function (_context5) {
+        while (1) switch (_context5.n) {
           case 0:
-            _context6.n = 1;
+            _context5.n = 1;
             return get('logbook.json');
           case 1:
-            _t3 = _context6.v;
+            _t3 = _context5.v;
             if (_t3) {
-              _context6.n = 2;
+              _context5.n = 2;
               break;
             }
             _t3 = {
@@ -455,7 +513,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             }
             D.rows = R;
             D.t = Date.now();
-            _context6.n = 3;
+            _context5.n = 3;
             return put('logbook.json', D);
           case 3:
             out = [];
@@ -471,7 +529,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
                 out.push(e);
               }
             });
-            return _context6.a(2, {
+            return _context5.a(2, {
               ok: true,
               entries: out,
               set: D.set,
@@ -481,7 +539,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
               t: Date.now()
             });
         }
-      }, _callee6);
+      }, _callee5);
     }));
     return _lbsync.apply(this, arguments);
   }
@@ -502,22 +560,22 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _connectCal.apply(this, arguments);
   }
   function _connectCal() {
-    _connectCal = _asyncToGenerator(_regenerator().m(function _callee7() {
-      return _regenerator().w(function (_context7) {
-        while (1) switch (_context7.n) {
+    _connectCal = _asyncToGenerator(_regenerator().m(function _callee6() {
+      return _regenerator().w(function (_context6) {
+        while (1) switch (_context6.n) {
           case 0:
-            _context7.n = 1;
-            return ask('', true);
+            _context6.n = 1;
+            return signIn(true);
           case 1:
             if (calOn()) {
-              _context7.n = 2;
+              _context6.n = 2;
               break;
             }
             throw new Error('Calendar permission was not given — tick the calendar box on the Google screen');
           case 2:
-            return _context7.a(2, true);
+            return _context6.a(2, true);
         }
-      }, _callee7);
+      }, _callee6);
     }));
     return _connectCal.apply(this, arguments);
   }
@@ -525,38 +583,38 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _events.apply(this, arguments);
   }
   function _events() {
-    _events = _asyncToGenerator(_regenerator().m(function _callee8(from, to) {
+    _events = _asyncToGenerator(_regenerator().m(function _callee7(from, to) {
       var cl, cals, out, seen, _iterator, _step, c, pt, u, j;
-      return _regenerator().w(function (_context8) {
-        while (1) switch (_context8.n) {
+      return _regenerator().w(function (_context7) {
+        while (1) switch (_context7.n) {
           case 0:
-            _context8.n = 1;
+            _context7.n = 1;
             return api('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader&fields=items(id,summary,selected,primary)');
           case 1:
-            _context8.n = 2;
-            return _context8.v.json();
+            _context7.n = 2;
+            return _context7.v.json();
           case 2:
-            cl = _context8.v;
+            cl = _context7.v;
             cals = (cl.items || []).filter(function (c) {
               return c.primary || c.selected !== false;
             }), out = [], seen = {};
             _iterator = _createForOfIteratorHelperLoose(cals);
           case 3:
             if ((_step = _iterator()).done) {
-              _context8.n = 9;
+              _context7.n = 9;
               break;
             }
             c = _step.value;
             pt = '';
           case 4:
             u = 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent(c.id) + '/events?singleEvents=true&orderBy=startTime&maxResults=2500&timeMin=' + encodeURIComponent(new Date(from).toISOString()) + '&timeMax=' + encodeURIComponent(new Date(to).toISOString()) + '&fields=items(summary,description,location,start,end,status),nextPageToken' + (pt ? '&pageToken=' + pt : '');
-            _context8.n = 5;
+            _context7.n = 5;
             return api(u);
           case 5:
-            _context8.n = 6;
-            return _context8.v.json();
+            _context7.n = 6;
+            return _context7.v.json();
           case 6:
-            j = _context8.v;
+            j = _context7.v;
             pt = j.nextPageToken || '';
             (j.items || []).forEach(function (ev) {
               if (ev.status === 'cancelled') return;
@@ -583,19 +641,19 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             });
           case 7:
             if (pt) {
-              _context8.n = 4;
+              _context7.n = 4;
               break;
             }
           case 8:
-            _context8.n = 3;
+            _context7.n = 3;
             break;
           case 9:
             out.sort(function (a, b) {
               return a.start < b.start ? -1 : 1;
             });
-            return _context8.a(2, out);
+            return _context7.a(2, out);
         }
-      }, _callee8);
+      }, _callee7);
     }));
     return _events.apply(this, arguments);
   }
@@ -603,16 +661,16 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _roster.apply(this, arguments);
   }
   function _roster() {
-    _roster = _asyncToGenerator(_regenerator().m(function _callee9(days) {
+    _roster = _asyncToGenerator(_regenerator().m(function _callee8(days) {
       var now;
-      return _regenerator().w(function (_context9) {
-        while (1) switch (_context9.n) {
+      return _regenerator().w(function (_context8) {
+        while (1) switch (_context8.n) {
           case 0:
             now = Date.now();
-            _context9.n = 1;
+            _context8.n = 1;
             return events(now - (days || 400) * 864e5, now + 40 * 864e5);
           case 1:
-            return _context9.a(2, _context9.v.map(function (e) {
+            return _context8.a(2, _context8.v.map(function (e) {
               return {
                 t: e.title,
                 s: Date.parse(e.start),
@@ -622,7 +680,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
               };
             }));
         }
-      }, _callee9);
+      }, _callee8);
     }));
     return _roster.apply(this, arguments);
   }
@@ -630,29 +688,32 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _me.apply(this, arguments);
   }
   function _me() {
-    _me = _asyncToGenerator(_regenerator().m(function _callee0() {
+    _me = _asyncToGenerator(_regenerator().m(function _callee9() {
       var t, r;
-      return _regenerator().w(function (_context0) {
-        while (1) switch (_context0.n) {
+      return _regenerator().w(function (_context9) {
+        while (1) switch (_context9.n) {
           case 0:
-            t = token();
+            _context9.n = 1;
+            return ensure();
+          case 1:
+            t = _context9.v;
             if (t) {
-              _context0.n = 1;
+              _context9.n = 2;
               break;
             }
-            return _context0.a(2, null);
-          case 1:
-            _context0.n = 2;
+            return _context9.a(2, null);
+          case 2:
+            _context9.n = 3;
             return fetch('https://crewdeck.app/api/me', {
               headers: {
                 Authorization: 'Bearer ' + t
               }
             });
-          case 2:
-            r = _context0.v;
-            return _context0.a(2, r.ok ? r.json() : null);
+          case 3:
+            r = _context9.v;
+            return _context9.a(2, r.ok ? r.json() : null);
         }
-      }, _callee0);
+      }, _callee9);
     }));
     return _me.apply(this, arguments);
   }
@@ -660,26 +721,29 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _link.apply(this, arguments);
   }
   function _link() {
-    _link = _asyncToGenerator(_regenerator().m(function _callee1(be) {
+    _link = _asyncToGenerator(_regenerator().m(function _callee0(be) {
       var t, sig, r, j;
-      return _regenerator().w(function (_context1) {
-        while (1) switch (_context1.n) {
+      return _regenerator().w(function (_context0) {
+        while (1) switch (_context0.n) {
           case 0:
-            t = token();
+            _context0.n = 1;
+            return ensure();
+          case 1:
+            t = _context0.v;
             if (!(!t || !be || !be.url || !be.key)) {
-              _context1.n = 1;
+              _context0.n = 2;
               break;
             }
-            return _context1.a(2, false);
-          case 1:
+            return _context0.a(2, false);
+          case 2:
             sig = (user() || {}).email + '|' + be.url + '|' + be.key;
             if (!(LS('linked') === sig)) {
-              _context1.n = 2;
+              _context0.n = 3;
               break;
             }
-            return _context1.a(2, true);
-          case 2:
-            _context1.n = 3;
+            return _context0.a(2, true);
+          case 3:
+            _context0.n = 4;
             return fetch('https://crewdeck.app/api/me/link', {
               method: 'POST',
               headers: {
@@ -690,18 +754,18 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
                 be: be
               })
             });
-          case 3:
-            r = _context1.v;
-            _context1.n = 4;
+          case 4:
+            r = _context0.v;
+            _context0.n = 5;
             return r.json().catch(function () {
               return {};
             });
-          case 4:
-            j = _context1.v;
+          case 5:
+            j = _context0.v;
             if (j.ok) LS('linked', sig);
-            return _context1.a(2, !!j.ok);
+            return _context0.a(2, !!j.ok);
         }
-      }, _callee1);
+      }, _callee0);
     }));
     return _link.apply(this, arguments);
   }
@@ -716,8 +780,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     put: put,
     lbsync: lbsync,
     preload: preload,
+    ensure: ensure,
     reconnect: function reconnect() {
-      return ask('');
+      return signIn();
     },
     calOn: calOn,
     connectCal: connectCal,
@@ -726,9 +791,4 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     me: me,
     link: link
   };
-  if (CLIENT_ID) {
-    if (document.readyState === 'complete') setTimeout(preload, 500);else window.addEventListener('load', function () {
-      return setTimeout(preload, 500);
-    });
-  }
 })();

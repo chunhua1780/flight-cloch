@@ -31,7 +31,7 @@ async function lbAutoAdsb() { const now = Date.now(); let n = 0;
   return n; }
 // 谷歌账号 ↔ 自己的后台：有口令就存到账号；没口令就从账号拿（登录一次，所有设备自动连上）
 async function acctSync() {
-  if (!window.GD || !GD.on || !GD.token()) return false;
+  if (!window.GD || !GD.on || !GD.user() || !(await GD.ensure())) return false;
   try { if (ls('key')) { await GD.link({ url: API, key: ls('key') }); return false; }
     const j = await GD.me(); if (j && j.be && j.be.key) { ls('key', j.be.key); ls('api', j.be.url); setTimeout(() => location.reload(), 800); return true; } } catch (e) {}
   return false;

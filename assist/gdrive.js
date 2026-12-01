@@ -39,20 +39,51 @@
     return lib().then(() => { mkClient(); throw new Error('Google sign-in is ready now — please tap the button again'); });
   }
   function user() { try { return JSON.parse(LS('user') || 'null'); } catch (e) { return null; } }
-  async function signIn() {
-    if (!CLIENT_ID) throw new Error('Google sign-in is not set up yet');
-    await ask(user() ? '' : 'select_account');
-    const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + tok } });
-    const j = await r.json(); if (!j.email) throw new Error('No Google account');
-    const u = { email: j.email, name: j.name || '', pic: j.picture || '' }; LS('user', JSON.stringify(u)); return u;
+  // 登录（只要一次）：弹出 crewdeck.app 的登录窗口 → 谷歌 → 服务器存长期通行证，发回 CrewDeck 登录凭证。必须在点按钮时调用
+  const AUTH = 'https://crewdeck.app/auth/app';
+  function took(d) {   // 收到登录结果
+    if (!d || d.cdAuth !== 'ok' || !d.sess) return null;
+    LS('sess', d.sess); LS('user', JSON.stringify({ email: d.email, name: d.name || '' })); if (d.cal) LS('cal', '1');
+    if (d.access_token) { tok = d.access_token; tokExp = Date.now() + Math.min(3300, +d.expires_in || 3300) * 1000; LS('tok', JSON.stringify({ t: tok, exp: tokExp })); }
+    return { email: d.email, name: d.name || '' };
   }
-  function signOut() { client = null; LS('cal', null); LS('linked', null); try { if (tok && window.google && google.accounts) google.accounts.oauth2.revoke(tok, () => {}); } catch (e) {} tok = null; tokExp = 0; ['tok', 'user', 'fid.logbook.json'].forEach(k => LS(k, null)); }
+  function signIn(cal) {
+    if (!CLIENT_ID) return Promise.reject(new Error('Google sign-in is not set up yet'));
+    const u = AUTH + '?o=' + encodeURIComponent(location.origin) + '&r=' + encodeURIComponent(location.href.split('#')[0]) + (cal || LS('cal') === '1' ? '&cal=1' : '');
+    const w = window.open(u, 'cdauth', 'width=480,height=680');
+    if (!w) { location.href = u; return new Promise(() => {}); }   // 弹窗被拦：整页跳过去，登录完会跳回来
+    return new Promise((ok, no) => {
+      const done = (f, v) => { window.removeEventListener('message', on); clearInterval(iv); f(v); };
+      const on = ev => { if (ev.origin !== 'https://crewdeck.app' || !ev.data || !ev.data.cdAuth) return;
+        const r = took(ev.data); if (r) done(ok, r); else done(no, new Error(ev.data.cdAuth === 'cancel' ? 'Sign-in was cancelled' : 'Sign-in did not finish — please try again')); };
+      window.addEventListener('message', on);
+      const iv = setInterval(() => { if (w.closed) { setTimeout(() => { if (!LS('sess') || !token()) done(no, new Error('The sign-in window was closed')); else done(ok, user()); }, 600); clearInterval(iv); } }, 700);
+    });
+  }
+  // 没有弹窗、整页跳回来的：结果在网址 # 后面
+  (function () { const m = /[#&]cd=([^&]+)/.exec(location.hash); if (!m) return; try { took(JSON.parse(decodeURIComponent(m[1]))); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); })();
+  // 要用的时候：令牌还有效就用；过期了就向服务器要新的（不用再登录）
+  let ensuring = null;
+  function ensure() {
+    if (token()) return Promise.resolve(tok);
+    const s = LS('sess'); if (!s || !navigator.onLine) return Promise.resolve(null);
+    if (ensuring) return ensuring;
+    ensuring = fetch('https://crewdeck.app/api/session/token', { method: 'POST', headers: { Authorization: 'Bearer ' + s } }).then(r => r.json().then(j => [r.status, j])).then(([st, j]) => {
+      ensuring = null;
+      if (j && j.ok && j.access_token) { tok = j.access_token; tokExp = Date.now() + Math.min(3300, +j.expires_in || 3300) * 1000; LS('tok', JSON.stringify({ t: tok, exp: tokExp })); if (j.cal) LS('cal', '1'); return tok; }
+      if (st === 401) { LS('sess', null); }   // 在谷歌账户里取消了授权：要重新登录
+      return null;
+    }, () => { ensuring = null; return null; });
+    return ensuring;
+  }
+  function signOut() { const s = LS('sess'); if (s) fetch('https://crewdeck.app/api/session/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + s } }).catch(() => {});
+    client = null; LS('cal', null); LS('linked', null); tok = null; tokExp = 0; ['tok', 'user', 'sess', 'fid.logbook.json'].forEach(k => LS(k, null)); }
   // 后台同步时用：令牌一小时过期；过期了不弹窗（会被拦），返回 null，界面上提示「点一下重新连接 Google」
   function token() { return tok && tokExp > Date.now() + 60e3 ? tok : null; }
-  const need = () => !!user() && !token();
+  const need = () => !!user() && !token() && !LS('sess');   // 有 CrewDeck 登录凭证就不用再登录（会自动续）
 
   async function api(url, opt) {
-    const t = token(); if (!t) { const e = new Error('Google sign-in expired'); e.code = 'reauth'; throw e; }
+    const t = await ensure(); if (!t) { const e = new Error('Google sign-in expired'); e.code = 'reauth'; throw e; }
     opt = opt || {}; opt.headers = Object.assign({ Authorization: 'Bearer ' + t }, opt.headers || {});
     const r = await fetch(url, opt);
     if (r.status === 401) { tok = null; LS('tok', null); const e = new Error('Google sign-in expired'); e.code = 'reauth'; throw e; }
@@ -112,7 +143,7 @@
   const DUTY_WORD = /simulator|stand\s?by|reserve|ground|training|course|classroom|leave|vacation|day off|rest day|medical|visa/i;
   const legsOnly = d => String(d || '').split(/\r?\n/).map(l => l.trim()).filter(l => /^(?:(?:DH|DHD|PAX|POS)\s+)?(?:[A-Z]{2}\s?)?\d{1,5}[A-Z]?$/i.test(l) || /^[A-Z]{3}\s*[-–]\s*\d{1,2}\s+[A-Z]{3}/i.test(l) || /^(?:CS|CALLSIGN)\b/i.test(l)).join('\n').slice(0, 3000);
   const calOn = () => LS('cal') === '1';
-  async function connectCal() { await ask('', true); if (!calOn()) throw new Error('Calendar permission was not given — tick the calendar box on the Google screen'); return true; }
+  async function connectCal() { await signIn(true); if (!calOn()) throw new Error('Calendar permission was not given — tick the calendar box on the Google screen'); return true; }
   // 读所有能看的日历 → 和后台 events_ 一样的格式
   async function events(from, to) {
     const cl = await (await api('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader&fields=items(id,summary,selected,primary)')).json();
@@ -136,12 +167,12 @@
   // 和后台 roster 一样：记录本的执勤统计、模拟机自动记录用
   async function roster(days) { const now = Date.now(); return (await events(now - (days || 400) * 864e5, now + 40 * 864e5)).map(e => ({ t: e.title, s: Date.parse(e.start), e: Date.parse(e.end), a: e.allDay ? 1 : 0, k: e.kind })); }
   // 我的账号（crewdeck.app）：谷歌登录一次，所有设备自动连上自己的后台
-  async function me() { const t = token(); if (!t) return null; const r = await fetch('https://crewdeck.app/api/me', { headers: { Authorization: 'Bearer ' + t } }); return r.ok ? r.json() : null; }
-  async function link(be) { const t = token(); if (!t || !be || !be.url || !be.key) return false; const sig = (user() || {}).email + '|' + be.url + '|' + be.key;
+  async function me() { const t = await ensure(); if (!t) return null; const r = await fetch('https://crewdeck.app/api/me', { headers: { Authorization: 'Bearer ' + t } }); return r.ok ? r.json() : null; }
+  async function link(be) { const t = await ensure(); if (!t || !be || !be.url || !be.key) return false; const sig = (user() || {}).email + '|' + be.url + '|' + be.key;
     if (LS('linked') === sig) return true;
     const r = await fetch('https://crewdeck.app/api/me/link', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ be }) });
     const j = await r.json().catch(() => ({})); if (j.ok) LS('linked', sig); return !!j.ok; }
-  window.GD = { on: !!CLIENT_ID, user, signIn, signOut, token, need, get, put, lbsync, preload, reconnect: () => ask(''), calOn, connectCal, events, roster, me, link };
+  window.GD = { on: !!CLIENT_ID, user, signIn, signOut, token, need, get, put, lbsync, preload, ensure, reconnect: () => signIn(), calOn, connectCal, events, roster, me, link };
   // 打开 App 就先把谷歌登录程序准备好（没用后台口令的设备才需要）
-  if (CLIENT_ID) { if (document.readyState === 'complete') setTimeout(preload, 500); else window.addEventListener('load', () => setTimeout(preload, 500)); }
+
 })();

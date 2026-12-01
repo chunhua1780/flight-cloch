@@ -225,8 +225,8 @@
   }
   // 自动记录本（我们的服务器每 5 分钟查 ADS-B，设备关着也记）：状态从 crewdeck.app 查
   let AUTO = null, autoAt = 0;
-  function autoCheck() { if (!window.GD || !GD.token() || Date.now() - autoAt < 120e3) return; autoAt = Date.now();
-    fetch('https://crewdeck.app/api/auto/status', { headers: { Authorization: 'Bearer ' + GD.token() } }).then(r => r.json()).then(j => { AUTO = j; if ($('lb').classList.contains('open')) render(); }).catch(() => {}); }
+  function autoCheck() { if (!window.GD || !GD.user() || Date.now() - autoAt < 120e3) return; autoAt = Date.now();
+    GD.ensure().then(t => t ? fetch('https://crewdeck.app/api/auto/status', { headers: { Authorization: 'Bearer ' + t } }) : Promise.reject()).then(r => r.json()).then(j => { AUTO = j; if ($('lb').classList.contains('open')) render(); }).catch(() => {}); }
   function autoBox() {
     autoCheck(); const on = AUTO && AUTO.on, url = 'https://crewdeck.app/auto/?ret=' + encodeURIComponent(location.href.split('#')[0]);
     return '<div style="margin-top:10px"><b>⚡ ' + T('自动记录本（ADS-B）', 'Automatic logbook (ADS-B)') + '</b> ' + (on
@@ -318,7 +318,7 @@
     // 用 Google 登录：必须在点按钮时调用（谷歌的窗口才不会被拦）
     gIn() { GD.signIn().then(u => { toast('✅ ' + T('已登录 ', 'Signed in as ') + u.email, 3000); if (window.acctSync) acctSync(); SY.at = 0; sv('fa.lbsync', SY); render(); cloud(false); }, e => toast('⚠️ ' + e.message, 4000)); },
     autoOff() { if (!confirm(T('关闭自动记录本？以后的航班不会再自动记录（已经记下的都保留）。', 'Turn off the automatic logbook? Future flights won\'t be logged automatically (existing records stay).'))) return;
-      fetch('https://crewdeck.app/api/auto/off', { method: 'POST', headers: { Authorization: 'Bearer ' + GD.token() } }).then(r => r.json()).then(j => { AUTO = j; render(); toast(T('已关闭', 'Turned off'), 2500); }).catch(e => toast('⚠️ ' + e.message)); },
+      GD.ensure().then(t => fetch('https://crewdeck.app/api/auto/off', { method: 'POST', headers: { Authorization: 'Bearer ' + t } })).then(r => r.json()).then(j => { AUTO = j; render(); toast(T('已关闭', 'Turned off'), 2500); }).catch(e => toast('⚠️ ' + e.message)); },
     // 桌面上的 Logbook App 和 Safari 不共用存储：复制链接，到 App 的设置里粘贴
     copyLink() { const u = 'https://crewdeck.app/logbook/#be=' + encodeURIComponent(clockUrl()) + '&k=' + encodeURIComponent(lsGet('key') || '');
       (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('📋 ' + T('已复制。打开桌面上的 Logbook App → ⚙︎ 设置 →「连接自己的后台」→ 粘贴', 'Copied. Open the Logbook app → ⚙︎ Settings → “Connect your own backend” → paste'), 7000), () => prompt(T('复制这个链接：', 'Copy this link:'), u)); },

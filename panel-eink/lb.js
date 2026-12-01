@@ -144,35 +144,45 @@ function acctSync() {
 }
 function _acctSync() {
   _acctSync = _asyncToGenerator(_regenerator().m(function _callee3() {
-    var j, _t2;
+    var j, _t2, _t3;
     return _regenerator().w(function (_context3) {
       while (1) switch (_context3.p = _context3.n) {
         case 0:
-          if (!(!window.GD || !GD.on || !GD.token())) {
-            _context3.n = 1;
+          _t2 = !window.GD || !GD.on || !GD.user();
+          if (_t2) {
+            _context3.n = 2;
             break;
           }
-          return _context3.a(2, false);
+          _context3.n = 1;
+          return GD.ensure();
         case 1:
-          _context3.p = 1;
-          if (!ls('key')) {
+          _t2 = !_context3.v;
+        case 2:
+          if (!_t2) {
             _context3.n = 3;
             break;
           }
-          _context3.n = 2;
+          return _context3.a(2, false);
+        case 3:
+          _context3.p = 3;
+          if (!ls('key')) {
+            _context3.n = 5;
+            break;
+          }
+          _context3.n = 4;
           return GD.link({
             url: API,
             key: ls('key')
           });
-        case 2:
-          return _context3.a(2, false);
-        case 3:
-          _context3.n = 4;
-          return GD.me();
         case 4:
+          return _context3.a(2, false);
+        case 5:
+          _context3.n = 6;
+          return GD.me();
+        case 6:
           j = _context3.v;
           if (!(j && j.be && j.be.key)) {
-            _context3.n = 5;
+            _context3.n = 7;
             break;
           }
           ls('key', j.be.key);
@@ -181,16 +191,16 @@ function _acctSync() {
             return location.reload();
           }, 800);
           return _context3.a(2, true);
-        case 5:
-          _context3.n = 7;
-          break;
-        case 6:
-          _context3.p = 6;
-          _t2 = _context3.v;
         case 7:
+          _context3.n = 9;
+          break;
+        case 8:
+          _context3.p = 8;
+          _t3 = _context3.v;
+        case 9:
           return _context3.a(2, false);
       }
-    }, _callee3, null, [[1, 6]]);
+    }, _callee3, null, [[3, 8]]);
   }));
   return _acctSync.apply(this, arguments);
 }
@@ -200,7 +210,7 @@ function lbSync() {
 }
 function _lbSync() {
   _lbSync = _asyncToGenerator(_regenerator().m(function _callee4() {
-    var useGD, rr, send, j, _t3, _t4, _t5, _t6;
+    var useGD, rr, send, j, _t4, _t5, _t6, _t7;
     return _regenerator().w(function (_context4) {
       while (1) switch (_context4.p = _context4.n) {
         case 0:
@@ -231,7 +241,7 @@ function _lbSync() {
           break;
         case 5:
           _context4.p = 5;
-          _t3 = _context4.v;
+          _t4 = _context4.v;
         case 6:
           if (useGD) {
             _context4.n = 11;
@@ -263,7 +273,7 @@ function _lbSync() {
           break;
         case 10:
           _context4.p = 10;
-          _t4 = _context4.v;
+          _t5 = _context4.v;
         case 11:
           send = Object.keys(LBQ).map(function (k) {
             return LBQ[k];
@@ -278,7 +288,7 @@ function _lbSync() {
             entries: send
           });
         case 13:
-          _t5 = _context4.v;
+          _t6 = _context4.v;
           _context4.n = 16;
           break;
         case 14:
@@ -291,17 +301,17 @@ function _lbSync() {
             table: null
           });
         case 15:
-          _t5 = _context4.v;
+          _t6 = _context4.v;
         case 16:
-          j = _t5;
+          j = _t6;
           _context4.n = 18;
           break;
         case 17:
           _context4.p = 17;
-          _t6 = _context4.v;
+          _t7 = _context4.v;
           j = {
             ok: false,
-            error: _t6.message
+            error: _t7.message
           };
         case 18:
           if (!(!j || !j.ok)) {
@@ -574,7 +584,7 @@ function openLog() {
 }
 function _openLog() {
   _openLog = _asyncToGenerator(_regenerator().m(function _callee7() {
-    var sh, _paint, _t7;
+    var sh, _paint, _t8;
     return _regenerator().w(function (_context7) {
       while (1) switch (_context7.p = _context7.n) {
         case 0:
@@ -752,8 +762,8 @@ function _openLog() {
           break;
         case 3:
           _context7.p = 3;
-          _t7 = _context7.v;
-          lbMsg = '⚠️ ' + _t7.message;
+          _t8 = _context7.v;
+          lbMsg = '⚠️ ' + _t8.message;
         case 4:
           _paint();
         case 5:
