@@ -219,7 +219,7 @@
     if (!window.GD || !GD.on) return '';
     const u = GD.user(), key = typeof lsGet === 'function' && lsGet('key');
     return '<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line,#ccd);border-radius:10px"><b>☁️ ' + T('云端同步', 'Cloud sync') + '</b> ' +
-      (key ? '<span class="ldim">' + T('正在用你自己的后台（Google 表格）同步。', 'Syncing through your own backend (Google Sheet).') + '</span>'
+      (key ? '<span class="ldim">' + T('正在用你自己的后台（Google 表格）同步。', 'Syncing through your own backend (Google Sheet).') + '</span> <a class="btn sm" style="font-weight:700" target="_blank" href="https://crewdeck.app/logbook/#be=' + encodeURIComponent(clockUrl()) + '&k=' + encodeURIComponent(key) + '">📒 ' + T('在 Logbook App 里打开', 'Open in the Logbook app') + '</a>'
         : u ? '<span class="ldim">Google · ' + esc(u.email) + ' — ' + T('记录本存在你自己 Google Drive 的应用专用文件夹里，别人看不到。', 'stored in a private app folder in your own Google Drive.') + '</span> <button class="btn sm" onclick="LBK.gOut()">' + T('退出', 'Sign out') + '</button>' + autoBox()
         : '<span class="ldim">' + T('登录后，记录本在你所有设备之间同步，存在你自己的 Google Drive。', 'Sign in to sync your logbook across devices, stored in your own Google Drive.') + '</span> <button class="btn sm" onclick="LBK.gIn()" style="font-weight:700">G&nbsp; ' + T('用 Google 登录', 'Sign in with Google') + '</button>') + '</div>';
   }
