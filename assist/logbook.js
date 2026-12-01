@@ -219,7 +219,7 @@
     if (!window.GD || !GD.on) return '';
     const u = GD.user(), key = typeof lsGet === 'function' && lsGet('key');
     return '<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line,#ccd);border-radius:10px"><b>☁️ ' + T('云端同步', 'Cloud sync') + '</b> ' +
-      (key ? '<span class="ldim">' + T('正在用你自己的后台（Google 表格）同步。', 'Syncing through your own backend (Google Sheet).') + '</span> <a class="btn sm" style="font-weight:700" target="_blank" href="https://crewdeck.app/logbook/#be=' + encodeURIComponent(clockUrl()) + '&k=' + encodeURIComponent(key) + '">📒 ' + T('在 Logbook App 里打开', 'Open in the Logbook app') + '</a>'
+      (key ? '<span class="ldim">' + T('正在用你自己的后台（Google 表格）同步。', 'Syncing through your own backend (Google Sheet).') + '</span> <a class="btn sm" style="font-weight:700" target="_blank" href="https://crewdeck.app/logbook/#be=' + encodeURIComponent(clockUrl()) + '&k=' + encodeURIComponent(key) + '">📒 ' + T('在 Logbook App 里打开', 'Open in the Logbook app') + '</a> <button class="btn sm" onclick="LBK.copyLink()">📋 ' + T('复制连接链接', 'Copy link') + '</button>'
         : u ? '<span class="ldim">Google · ' + esc(u.email) + ' — ' + T('记录本存在你自己 Google Drive 的应用专用文件夹里，别人看不到。', 'stored in a private app folder in your own Google Drive.') + '</span> <button class="btn sm" onclick="LBK.gOut()">' + T('退出', 'Sign out') + '</button>' + autoBox()
         : '<span class="ldim">' + T('登录后，记录本在你所有设备之间同步，存在你自己的 Google Drive。', 'Sign in to sync your logbook across devices, stored in your own Google Drive.') + '</span> <button class="btn sm" onclick="LBK.gIn()" style="font-weight:700">G&nbsp; ' + T('用 Google 登录', 'Sign in with Google') + '</button>') + '</div>';
   }
@@ -319,6 +319,9 @@
     gIn() { GD.signIn().then(u => { toast('✅ ' + T('已登录 ', 'Signed in as ') + u.email, 3000); SY.at = 0; sv('fa.lbsync', SY); render(); cloud(false); }, e => toast('⚠️ ' + e.message, 4000)); },
     autoOff() { if (!confirm(T('关闭自动记录本？以后的航班不会再自动记录（已经记下的都保留）。', 'Turn off the automatic logbook? Future flights won\'t be logged automatically (existing records stay).'))) return;
       fetch('https://crewdeck.app/api/auto/off', { method: 'POST', headers: { Authorization: 'Bearer ' + GD.token() } }).then(r => r.json()).then(j => { AUTO = j; render(); toast(T('已关闭', 'Turned off'), 2500); }).catch(e => toast('⚠️ ' + e.message)); },
+    // 桌面上的 Logbook App 和 Safari 不共用存储：复制链接，到 App 的设置里粘贴
+    copyLink() { const u = 'https://crewdeck.app/logbook/#be=' + encodeURIComponent(clockUrl()) + '&k=' + encodeURIComponent(lsGet('key') || '');
+      (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('📋 ' + T('已复制。打开桌面上的 Logbook App → ⚙︎ 设置 →「连接自己的后台」→ 粘贴', 'Copied. Open the Logbook app → ⚙︎ Settings → “Connect your own backend” → paste'), 7000), () => prompt(T('复制这个链接：', 'Copy this link:'), u)); },
     gOut() { if (!confirm(T('退出 Google？记录本还留在这台设备上，也还在你的 Google Drive 里。', 'Sign out of Google? Your logbook stays on this device and in your Google Drive.'))) return; GD.signOut(); render(); chip(); },
     calc, sunAlt, all: () => LB
   };
