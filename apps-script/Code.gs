@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-12-01a';
+const BACKEND_VER = '2026-12-02a';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -189,6 +189,7 @@ function doGet(e) {
   if (p.action === 'ver') { let u = null; try { u = JSON.parse(PropertiesService.getScriptProperties().getProperty('upd_last') || 'null'); } catch (x) {} let ao = null; try { ao = JSON.parse(PropertiesService.getScriptProperties().getProperty('aofp_last') || 'null'); } catch (x) {} return out_({ ok: true, v: BACKEND_VER, loader: globalThis.__LOADER || 0, lastCheck: globalThis.__LOADER ? null : u, mailOfp: ao }); }
   try {
     if (p.action === 'clock') return out_(clockApp_(p));
+    if (p.action === 'licg') return out_(licByGoogle_(p));   // CrewDeck 服务器：用谷歌登录找到这个人的激活码（码表 e = 邮箱）/ 验证码对不对（不占设备名额）
     if (p.action === 'trial') return out_(clockTrial_(p));   // 网站上自助领 30 天试用码（每个员工号一次）   // 时钟代码不放公开网站：验证员工号 + 激活码 + 设备后从私有仓库发出
     if (p.action === 'sigmet') return out_(sigmet_());   // 全球 SIGMET（雷暴、颠簸、积冰、火山灰）：地图上的航路重要天气
     if (p.action === 'photo') return out_(photo_(p));
@@ -1689,11 +1690,51 @@ function clockApp_(p) {
   return { ok: true, ed: r.ed || 'pro', exp: r.exp || '', html: html };
 }
 
+// ======== 激活码绑定谷歌账号（CrewDeck 服务器调用）========
+// action=licg&at=<谷歌 access token>：谷歌确认邮箱（必须是 CrewDeck 的客户端发的令牌）→ 码表里 e = 这个邮箱的码 → 返回
+// 加 &air=&staff=&code=：只验证这个码对不对（不登记设备），对了顺便把邮箱写进码表（以后换设备、重装都自动找到）
+const CD_CLIENT = '767128796263-b4ttbmea3a4tmlhha9pg3uaamf01iume.apps.googleusercontent.com';
+function gTokenEmail_(at) {
+  try { const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(at), { muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) return ''; const j = JSON.parse(r.getContentText());
+    if (j.azp !== CD_CLIENT && j.aud !== CD_CLIENT) return ''; if (String(j.email_verified) !== 'true' || !j.email) return '';
+    return String(j.email).toLowerCase(); } catch (e) { return ''; }
+}
+function licList_() { const cache = CacheService.getScriptCache(); let L = null; try { L = JSON.parse(cache.get('lic') || 'null'); } catch (e) {}
+  if (!L) { L = JSON.parse(ghRawText_('lic/licences.json')); cache.put('lic', JSON.stringify(L), 300); } return L; }
+function licOut_(k, r) { const i = k.indexOf(':'); return { air: i > 0 ? k.slice(0, i) : 'EK', staff: i > 0 ? k.slice(i + 1) : k, code: r.c, ed: r.ed || 'pro', exp: r.exp || '', trial: !!r.trial, off: !!r.off, max: r.max || 2 }; }
+function licByGoogle_(p) {
+  const email = gTokenEmail_(p.at || ''); if (!email) return { ok: false, error: 'google sign-in not valid' };
+  let L; try { L = licList_(); } catch (e) { return { ok: false, error: 'licence list unavailable' }; }
+  if (p.staff && p.code) {
+    const staff = String(p.staff).trim().toUpperCase().replace(/\s+/g, ''), code = String(p.code).toUpperCase().replace(/[^A-Z0-9]/g, ''), air = String(p.air || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+    const lk = licKey_(L, air, staff), r = lk ? L[lk] : null;
+    if (!r || String(r.c).toUpperCase().replace(/[^A-Z0-9]/g, '') !== code) { Utilities.sleep(1500); return { ok: false, error: 'wrong staff number or code' }; }
+    if (r.off) return { ok: false, error: 'code disabled' };
+    if (r.exp && Date.now() > Date.parse(String(r.exp).slice(0, 10) + 'T23:59:59Z')) return { ok: false, error: 'code expired', exp: r.exp };
+    if (String(r.e || '').toLowerCase() !== email) {   // 记下邮箱（失败也不要紧，服务器自己也记着）
+      const lock = LockService.getScriptLock(); if (lock.tryLock(15000)) { try {
+        const g = gh_('get', 'lic/licences.json'); if (g && g.code === 200 && g.j && g.j.content) { const L2 = JSON.parse(Utilities.newBlob(Utilities.base64Decode(g.j.content)).getDataAsString('UTF-8'));
+          if (L2[lk] && !L2[lk].e) { L2[lk].e = email; gh_('put', 'lic/licences.json', { message: 'link ' + lk + ' to Google', content: Utilities.base64Encode(JSON.stringify(L2, null, 1) + '\n', Utilities.Charset.UTF_8), sha: g.j.sha }); CacheService.getScriptCache().remove('lic'); } }
+      } catch (e) {} finally { lock.releaseLock(); } } }
+    return { ok: true, lic: licOut_(lk, r) };
+  }
+  // 找这个邮箱的码：没停用、没过期的优先，到期晚的优先
+  let best = null, bk = '';
+  Object.keys(L).forEach(function (k) { const r = L[k]; if (String(r.e || '').toLowerCase() !== email) return;
+    const live = !r.off && !(r.exp && Date.now() > Date.parse(String(r.exp).slice(0, 10) + 'T23:59:59Z'));
+    const score = (live ? 2e13 : 0) + (r.exp ? Date.parse(r.exp) : 1e13);
+    if (!best || score > best.s) { best = { s: score, r: r }; bk = k; } });
+  return { ok: true, email: email, lic: best ? licOut_(bk, best.r) : null };
+}
+
 // ======== 自助试用码：crewdeck.app/trial 填员工号 + 名字 + 邮箱 → 马上发 30 天试用码 ========
 // 每个员工号只能领一次（已有任何码都不再发）；每天最多 TRIAL_MAX_DAY 个（防刷）；新试用写进 flight-box lic/licences.json，并发一封通知给 TRIAL_NOTIFY
 const TRIAL_DAYS = 30, TRIAL_MAX_DAY = 40, TRIAL_NOTIFY = 'b777studio@gmail.com';
 function clockTrial_(p) {
-  const staff = String(p.staff || '').trim().toUpperCase().replace(/\s+/g, ''), name = String(p.name || '').trim().slice(0, 60), email = String(p.email || '').trim().toLowerCase().slice(0, 100);
+  const staff = String(p.staff || '').trim().toUpperCase().replace(/\s+/g, ''), name = String(p.name || '').trim().slice(0, 60);
+  let email = String(p.email || '').trim().toLowerCase().slice(0, 100);
+  if (p.at) { const gi = gTokenEmail_(p.at); if (!gi) return { ok: false, error: 'google sign-in not valid' }; email = gi; }   // 用谷歌账号领：邮箱由谷歌确认
   const air = String(p.air || 'EK').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
   if (!/^[A-Z0-9]{2,3}$/.test(air)) return { ok: false, error: 'bad airline' };
   if (!/^[A-Z0-9]{3,12}$/.test(staff)) return { ok: false, error: 'bad staff number' };
