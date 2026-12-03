@@ -12,7 +12,7 @@
   const gc = (a, b) => { const p1 = rad(a[0]), p2 = rad(b[0]), dl = rad(b[1] - a[1]); return 2 * R * Math.asin(Math.sqrt(Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2)); };
   const COL = ['#ff5d55', '#3fcf7f', '#6fb4ff', '#f3b13c', '#e26bff', '#4dd8d0', '#ff8fb1', '#c3e04a'];
   const flc = fl => fl == null ? 'var(--dim)' : fl >= 250 ? 'var(--red)' : fl >= 140 ? 'var(--amber)' : 'var(--green)';
-  let D = null, RT = null, LY = null, open = lsGet('dard.open') !== '0', lastSig = '', busy = false;
+  let lastUse = '', D = null, RT = null, LY = null, open = lsGet('dard.txt') === '1', vis = lsGet('dard.vis') !== '0', full = lsGet('dard.full') === '1', lastSig = '', busy = false;
 
   function load() { try { D = JSON.parse(lsGet('dard') || 'null'); } catch (e) { D = null; } return D; }
   async function sync(force) {
@@ -109,34 +109,75 @@
   }
 
   // ---------- 地图 ----------
+  // 地形颜色：这一段至少要保持的高度（两端 FLxxxA 取大）
+  const TC = fl => fl == null ? '#8d9ab3' : fl >= 250 ? '#ff3b30' : fl >= 170 ? '#ff8a00' : fl >= 140 ? '#ffd60a' : '#30d158';
+  // 从飞机现在的位置到逃逸航路第一个点：第一个点在航路上就沿航路走（掉头 = 往回飞），否则直飞过去
+  function leadIn(e) {
+    const p = S.cur, f = e.pts.find(w => w.pos); if (!p || !p.pos || !f) return [];
+    if (f.dist == null) return [p.pos];
+    const out = [p.pos], P = S.pts.filter(q => !q.interp || true);
+    if (f.dist < p.dist) { for (let i = P.length - 1; i >= 0; i--) if (P[i].dist < p.dist && P[i].dist > f.dist) out.push(P[i].pos); }
+    else { for (let i = 0; i < P.length; i++) if (P[i].dist > p.dist && P[i].dist < f.dist) out.push(P[i].pos); }
+    return out;
+  }
+  function band(pts, fls, ests, hot) {
+    for (let k = 1; k < pts.length; k++) {
+      const fl = Math.max(fls[k - 1] || 0, fls[k] || 0) || null, ln = [pts[k - 1], pts[k]];
+      L.polyline(ln, { color: TC(fl), weight: hot ? 26 : 12, opacity: hot ? (ests[k] ? .22 : .42) : .16, lineCap: 'round', interactive: false, className: hot ? 'dband' : '' }).addTo(LY);
+    }
+  }
   function draw(st) {
     if (!LY) LY = L.layerGroup().addTo(map);
-    const sig = st ? [st.mode, st.r && st.r.c.id, st.use && st.use.dp.d.id + st.use.side, st.next && st.next.d.id, st.alt && st.alt.dp.d.id, open].join('|') : 'none';
-    if (sig === lastSig) return; lastSig = sig; LY.clearLayers();
-    if (!RT || !RT.length || !open) return;
-    const active = st && st.use;
+    const active = st && st.use, mv = st && st.mode === 'in' ? Math.round((st.x || 0) / 4) : 0;
+    const sig = st ? [st.mode, active && active.dp.d.id + active.side, st.next && st.next.d.id, mv, vis].join('|') : 'none';
+    if (sig === lastSig) return; lastSig = sig; LY.clearLayers(); GH.length = 0;
+    if (!RT || !RT.length || !vis) return;
     RT.forEach(r => r.ds.forEach(x => {
       const isA = active && active.dp === x;
-      // DP 标记
       L.marker(x.pos, { interactive: false, zIndexOffset: 800, icon: L.divIcon({ className: '', html: '<div class="ddp' + (isA ? ' on' : '') + '">◆ DP ' + esc(x.d.id) + '</div>', iconSize: [90, 18], iconAnchor: [7, 9] }) }).addTo(LY);
-      if (!isA && !(st && st.mode === 'out' && st.next === x)) return;   // 只画当前（或下一个）DP 的逃逸航路，免得满地图都是线
+      if (!isA && !(st && st.mode === 'out' && st.next === x)) return;   // 只画当前（或下一个）DP 的逃逸航路
       x.esc.forEach(e => {
-        const hot = isA && e.side === active.side, dim = isA && !hot;
-        const seg = [x.pos], est = [];
-        e.pts.forEach(w => { if (w.pos) { seg.push(w.pos); est.push(w.q === 'est'); } });
-        if (seg.length < 2) return;
-        for (let k = 1; k < seg.length; k++) {
-          const ln = [seg[k - 1], seg[k]], guess = est[k - 1] || (k > 1 && est[k - 2]);
-          if (hot) L.polyline(ln, { color: e.col, weight: 12, opacity: .25, interactive: false, className: 'dglow' }).addTo(LY);
-          L.polyline(ln, { color: e.col, weight: hot ? 4 : 2, opacity: hot ? 1 : dim ? .3 : .55, dashArray: guess ? '3 7' : hot ? '14 10' : null, interactive: false, className: hot && !guess ? 'dflow' : '' }).addTo(LY);
-        }
-        if (hot || !isA) e.pts.forEach((w, k) => {
-          if (!w.pos) return; const last = k === e.pts.length - 1;
-          L.circleMarker(w.pos, { radius: last ? 6 : 3, color: e.col, weight: 2, fillColor: last ? e.col : '#0b1220', fillOpacity: 1, interactive: false }).addTo(LY)
-            .bindTooltip(esc(w.id) + (w.fl ? ' <b style="color:' + flc(w.fl) + '">≥FL' + w.fl + '</b>' : '') + (w.q === 'est' ? ' ≈' : ''), { permanent: hot || last, direction: 'right', className: 'wp dwp', offset: [5, 0] });
+        const hot = isA && e.side === active.side;
+        const fx2 = e.pts.filter(w => w.pos);
+        if (!fx2.length) return;
+        // 要飞的那组从飞机位置画起；其它的从 DP 画起
+        const lead = hot ? leadIn(e) : [x.pos];
+        const pts = lead.concat(fx2.map(w => w.pos)), f0 = fx2[0].fl;
+        const fls = lead.map(() => f0).concat(fx2.map(w => w.fl)), ests = lead.map(() => false).concat(fx2.map(w => w.q === 'est'));
+        band(pts, fls, ests, hot);
+        L.polyline(pts, { color: e.col, weight: hot ? 3 : 2, opacity: hot ? .95 : .45, dashArray: hot ? '12 10' : '4 6', interactive: false, className: hot ? 'dflow' : '' }).addTo(LY);
+        if (hot) GH.push({ seg: pts, fls, col: e.col, code: e.code, n: fx2.length, lead: lead.length });
+        fx2.forEach((w, k) => {
+          const last = k === fx2.length - 1;
+          L.circleMarker(w.pos, { radius: last ? 7 : 4, color: '#fff', weight: 1.5, fillColor: last ? e.col : TC(w.fl), fillOpacity: hot ? 1 : .6, interactive: false }).addTo(LY)
+            .bindTooltip(esc(w.id) + (w.fl ? ' <b style="color:' + TC(w.fl) + '">' + w.fl + '</b>' : '') + (w.q === 'est' ? '≈' : ''), { permanent: hot || last, direction: 'right', className: 'wp dwp', offset: [6, 0] });
         });
       });
     }));
+  }
+
+  // ---------- 动画：幽灵飞机从现在的位置出发，按要飞的路线飞到备降场（循环），旁边显示这一段的最低高度 ----------
+  const GH = []; let ghM = [], ghRaf = 0;
+  const brgD = (a, b) => { const p1 = rad(a[0]), p2 = rad(b[0]), dl = rad(b[1] - a[1]); return (Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) * 180 / Math.PI + 360) % 360; };
+  function ghost() {
+    ghM.forEach(m => m.remove()); ghM = [];
+    GH.forEach(g => { let tot = 0; g.len = g.seg.map((p, i) => i ? (tot += gc(g.seg[i - 1], p)) : 0); g.tot = tot; g.li = -1;
+      g.m = L.marker(g.seg[0], { interactive: false, zIndexOffset: 900, icon: L.divIcon({ className: '', html: '<div class="dghost" style="color:' + g.col + '"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 2 L20 21 L12 16.5 L4 21 Z" fill="currentColor" stroke="#000" stroke-width="1"/></svg></div>', iconSize: [26, 26], iconAnchor: [13, 13] }) })
+        .bindTooltip('', { permanent: true, direction: 'top', className: 'dghl', offset: [0, -14] }).addTo(LY); ghM.push(g.m); });
+    if (!ghRaf && GH.length) ghRaf = requestAnimationFrame(ghStep);
+  }
+  function ghStep(t) {
+    ghRaf = 0; if (!GH.length || !vis) return;
+    if (!document.hidden) GH.forEach((g, gi) => {
+      if (!g.m || !g.tot) return;
+      const T = Math.min(14000, Math.max(6000, g.tot * 12)), f = ((t + gi * 700) % (T + 1500)) / T, d = Math.min(1, f) * g.tot;   // 飞完停一下再从飞机位置重来
+      let i = 1; while (i < g.len.length - 1 && g.len[i] < d) i++;
+      const a = g.seg[i - 1], b = g.seg[i], k = (d - g.len[i - 1]) / Math.max(1e-6, g.len[i] - g.len[i - 1]);
+      g.m.setLatLng([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
+      if (g.li !== i) { g.li = i; const fl = Math.max(g.fls[i - 1] || 0, g.fls[i] || 0); g.m.setTooltipContent('<span style="color:' + TC(fl) + '">≥FL' + (fl || '—') + '</span>'); }
+      const el = g.m.getElement(); if (el && el.firstChild) { el.firstChild.style.transform = 'rotate(' + Math.round(brgD(a, b)) + 'deg)'; el.style.opacity = f > 1 ? .3 : 1; }
+    });
+    ghRaf = requestAnimationFrame(ghStep);
   }
 
   // ---------- 卡片 ----------
@@ -147,11 +188,15 @@
       (big ? '<div class="dseq">' + e.seq.map(w => '<span>' + esc(w.id) + (w.fl ? '<i style="color:' + flc(w.fl) + '"> ≥FL' + w.fl + '</i>' : '') + '</span>').join('<b>›</b>') + '</div>' : '') + '</div>';
   }
   function card(st) {
-    let el = $('dardc'); if (!el) { el = document.createElement('div'); el.id = 'dardc'; $('hud').parentNode.appendChild(el); el.addEventListener('click', ev => { const a = ev.target.closest('[data-dd]'); if (!a) return; ev.stopPropagation(); const k = a.dataset.dd; if (k === 'tog') { open = !open; lsSet('dard.open', open ? '1' : '0'); lastSig = ''; tick(); } else if (k === 'info') sheet(); }); }
+    let el = $('dardc'); if (!el) { el = document.createElement('div'); el.id = 'dardc'; $('hud').parentNode.appendChild(el); el.addEventListener('click', ev => { const a = ev.target.closest('[data-dd]'); if (!a) return; ev.stopPropagation(); const k = a.dataset.dd; if (k === 'tog') { open = !open; lsSet('dard.txt', open ? '1' : '0'); tick(); } else if (k === 'vis') { vis = !vis; lsSet('dard.vis', vis ? '1' : '0'); lastSig = ''; tick(); } else if (k === 'info') sheet(); else if (k === 'full') { full = !full; lsSet('dard.full', full ? '1' : '0'); tick(); } }); }
     if (!RT || !RT.length || !st) { el.style.display = 'none'; place(); return; }
     el.style.display = 'block';
-    const hd = '<div class="dhd"><b>🏔 DARD</b> <span>' + th('飘降 / 释压逃逸', 'Driftdown / Depress. escape') + '</span><button data-dd="info">ⓘ</button><button data-dd="tog">' + (open ? '▾' : '▸') + '</button></div>';
-    if (!open) { el.className = 'mini'; el.innerHTML = hd; place(); return; }
+    const hd = '<div class="dhd"><b>🏔 DARD</b> <span>' + th('飘降 / 释压逃逸', 'Driftdown / Depress. escape') + '<br><i class="dleg"><b style="color:#ff3b30">■</b>≥FL250 <b style="color:#ff8a00">■</b>≥170 <b style="color:#ffd60a">■</b>≥140 <b style="color:#30d158">■</b>' + th('更低', 'lower') + '</i></span><button data-dd="vis" title="map">' + (vis ? '🗺' : '🚫') + '</button><button data-dd="info">ⓘ</button><button data-dd="tog">✕</button></div>';
+    if (!open) {   // 只留一个小按钮：颜色点 = 现在该掉头（红）/ 继续（绿）；点一下才出文字
+      const sd = st.mode === 'in' && st.use ? st.use.side : '';
+      el.className = 'mini' + (sd ? ' ' + sd : '');
+      el.innerHTML = '<div class="dpill" data-dd="tog">🏔<i class="ddot"></i><span class="dkey"><b style="background:#ff3b30"></b><b style="background:#ff8a00"></b><b style="background:#ffd60a"></b><b style="background:#30d158"></b></span></div>';
+      place(); return; }
     let h = hd;
     if (st.mode === 'out') {
       el.className = '';
@@ -168,12 +213,12 @@
       if (u) {
         const now = u.dp.esc.filter(e => e.side === u.side), other = u.dp.esc.filter(e => e.side !== u.side);
         h += '<div class="dnow ' + u.side + '">' + (u.side === 'back' ? th('现在发生飘降 / 释压 → <b>掉头</b>（还没过 ' + esc(u.dp.d.id) + '）', 'Event now → <b>TURN BACK</b> (before ' + esc(u.dp.d.id) + ')') : th('现在发生飘降 / 释压 → <b>继续向前</b>（已过 ' + esc(u.dp.d.id) + '）', 'Event now → <b>CONTINUE</b> (past ' + esc(u.dp.d.id) + ')')) + '</div>';
-        h += now.map(e => escRow(e, true)).join('') || '<div class="dsub">' + th('这一侧没有录入的逃逸航路，看图', 'No escape route stored for this side — see chart') + '</div>';
-        if (other.length) h += '<div class="dsub" style="margin-top:6px">' + (u.side === 'back' ? th('过了 ' + esc(u.dp.d.id) + ' 以后改用：', 'After ' + esc(u.dp.d.id) + ':') : th('另一侧：', 'Other side:')) + '</div>' + other.map(e => escRow(e, false)).join('');
-        if (st.alt) { const a = st.alt, s2 = a.dp.esc.filter(e => e.side === a.side); if (s2.length) h += '<div class="dsub" style="margin-top:6px">' + (a.side === 'back' ? th('离 ' + esc(a.dp.d.id) + ' 更近时（还没过它）：', 'Nearer ' + esc(a.dp.d.id) + ' (before it):') : th('刚过的 ' + esc(a.dp.d.id) + '：', 'Just past ' + esc(a.dp.d.id) + ':')) + '</div>' + s2.map(e => escRow(e, false)).join(''); }
-        const dd = u.dp.d.dist, ks = Object.keys(dd); if (ks.length) h += '<div class="dsub">' + th('从 ', 'From ') + esc(u.dp.d.id) + '：' + ks.map(k => esc(k.replace(/_/g, ' ')) + ' ' + dd[k] + (typeof dd[k] === 'number' ? '' : '')).join(' · ') + ' NM</div>';
+        h += now.map(e => escRow(e, full)).join('') || '<div class="dsub">' + th('这一侧没有录入的逃逸航路，看图', 'No escape route stored for this side — see chart') + '</div>';
+        if (full) { if (other.length) h += '<div class="dsub" style="margin-top:6px">' + (u.side === 'back' ? th('过了 ' + esc(u.dp.d.id) + ' 以后改用：', 'After ' + esc(u.dp.d.id) + ':') : th('另一侧：', 'Other side:')) + '</div>' + other.map(e => escRow(e, false)).join(''); }
+        if (full) { if (st.alt) { const a = st.alt, s2 = a.dp.esc.filter(e => e.side === a.side); if (s2.length) h += '<div class="dsub" style="margin-top:6px">' + (a.side === 'back' ? th('离 ' + esc(a.dp.d.id) + ' 更近时（还没过它）：', 'Nearer ' + esc(a.dp.d.id) + ' (before it):') : th('刚过的 ' + esc(a.dp.d.id) + '：', 'Just past ' + esc(a.dp.d.id) + ':')) + '</div>' + s2.map(e => escRow(e, false)).join(''); } }
+        if (full) { const dd = u.dp.d.dist, ks = Object.keys(dd); if (ks.length) h += '<div class="dsub">' + th('从 ', 'From ') + esc(u.dp.d.id) + '：' + ks.map(k => esc(k.replace(/_/g, ' ')) + ' ' + dd[k] + (typeof dd[k] === 'number' ? '' : '')).join(' · ') + ' NM</div>'; }
       } else if (!u) h += '<div class="dsub">' + th('这个 DP 的逃逸航路表没有录入，看图', 'Escape table not stored — see chart') + '</div>';
-      h += '<div class="dfoot">' + th('提示用，以公司图表和 FMS ESCRT 为准', 'Advisory only — chart & FMS ESCRT govern') + '</div>';
+      h += '<div class="dfoot"><button class="dfull" data-dd="full">' + (full ? th('收起 ▴', 'Less ▴') : th('详细：航点和高度 ▾', 'Details: fixes & levels ▾')) + '</button> ' + th('提示用，以公司图表和 FMS ESCRT 为准', 'Advisory only — chart & FMS ESCRT govern') + '</div>';
     }
     el.innerHTML = h; place();
   }
@@ -207,7 +252,14 @@
 
   // ---------- 接口 ----------
   function route() { RT = null; lastSig = ''; if (!D) load(); if (D && S.ofp) build(); tick(); }
-  function tick() { if (!D || !S.ofp) { card(null); if (LY) LY.clearLayers(); return; } if (!RT) build(); const st = state(); draw(st); card(st); }
+  function tick() { if (!D || !S.ofp) { card(null); if (LY) LY.clearLayers(); return; } if (!RT) build(); const st = state(); const ls = lastSig; draw(st); card(st); if (ls !== lastSig) { ghost(); const u = st && st.use ? st.use.dp.d.id + st.use.side : ''; if (u && u !== lastUse) frame(); lastUse = u; } }
+  // 换到新的一组逃逸航路：地图让出卡片的位置，把飞机和要飞的航路都框进来
+  function frame() {
+    if (!GH.length || !S.cur || !S.cur.pos) return;
+    try { const pts = [S.cur.pos].concat(...GH.map(g => g.seg)), el = $('dardc'), hd = $('hud'), cw = el && el.offsetWidth || 0, mw = map.getSize().x;
+      const P = typeof mapPad === 'function' ? mapPad() : { l: 0, r: 0, t: 0, b: 0 };
+      map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [P.l + (open && mw - cw > 320 ? cw + 30 : 50), P.t + 50], paddingBottomRight: [P.r + 50, Math.max(P.b, (hd && hd.offsetHeight || 0)) + 90], maxZoom: 7, animate: true }); } catch (e) {}
+  }
   load(); setTimeout(() => sync(), 4000); window.addEventListener('online', () => sync());
   window.DARD = { route, tick, sync, sheet, _rt: () => RT, _st: state };
 })();
