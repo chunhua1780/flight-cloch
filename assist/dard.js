@@ -11,7 +11,11 @@
   const R = 3440.065, rad = x => x * Math.PI / 180;
   const gc = (a, b) => { const p1 = rad(a[0]), p2 = rad(b[0]), dl = rad(b[1] - a[1]); return 2 * R * Math.asin(Math.sqrt(Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2)); };
   const COL = ['#ff5d55', '#3fcf7f', '#6fb4ff', '#f3b13c', '#e26bff', '#4dd8d0', '#ff8fb1', '#c3e04a'];
-  const flc = fl => fl == null ? 'var(--dim)' : fl >= 250 ? 'var(--red)' : fl >= 140 ? 'var(--amber)' : 'var(--green)';
+  // 高度颜色：一万英尺以下绿色；一万英尺以上都是红色，越高越深（浅红 → 红 → 深红）
+  const RED = ft => { const k = Math.max(0, Math.min(1, (ft - 10000) / 18000)); return 'hsl(0,' + Math.round(100 - k * 10) + '%,' + Math.round(80 - k * 58) + '%)'; };
+  const TC = fl => fl == null ? '#8d9ab3' : fl * 100 >= 10000 ? RED(fl * 100) : '#30d158';
+  const flc = TC;
+  const KEY = [[10000, '10k'], [14000, '14k'], [18000, '18k'], [22000, '22k'], [28000, '28k']];
   let lastUse = '', D = null, RT = null, LY = null, open = lsGet('dard.txt') === '1', vis = lsGet('dard.vis') !== '0', full = lsGet('dard.full') === '1', lastSig = '', busy = false;
 
   function load() { try { D = JSON.parse(lsGet('dard') || 'null'); } catch (e) { D = null; } return D; }
@@ -110,7 +114,18 @@
 
   // ---------- 地图 ----------
   // 地形颜色：这一段至少要保持的高度（两端 FLxxxA 取大）
-  const TC = fl => fl == null ? '#8d9ab3' : fl >= 250 ? '#ff3b30' : fl >= 170 ? '#ff8a00' : fl >= 140 ? '#ffd60a' : '#30d158';
+  // 每一段的最低高度：图上的 MEA（profile_mea）和 FMS 逃逸航路的 FLxxxA，取大的那个 = 最低能下降到的高度
+  function meaMap(d) {
+    const m = {};
+    (d.mea || []).forEach(r => { if (!r.ft) return; const ps = r.path.map(p => String(p).split('/'));
+      for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) ps[i].forEach(a => ps[j].forEach(b => { [a + '|' + b, b + '|' + a].forEach(k => { m[k] = Math.max(m[k] || 0, r.ft); }); })); });
+    return m;
+  }
+  function legMin(M, a, b, fa, fb) {
+    const mea = (a && b && M[a + '|' + b]) || 0, fl = Math.max(fa || 0, fb || 0) * 100;
+    return { ft: Math.max(mea, fl) || null, mea, fl };
+  }
+  const ftTxt = ft => ft >= 18000 ? 'FL' + Math.round(ft / 100) : ft.toLocaleString('en-US') + 'ft';
   // 从飞机现在的位置到逃逸航路第一个点：第一个点在航路上就沿航路走（掉头 = 往回飞），否则直飞过去
   function leadIn(e) {
     const p = S.cur, f = e.pts.find(w => w.pos); if (!p || !p.pos || !f) return [];
@@ -120,17 +135,36 @@
     else { for (let i = 0; i < P.length; i++) if (P[i].dist > p.dist && P[i].dist < f.dist) out.push(P[i].pos); }
     return out;
   }
-  function band(pts, fls, ests, hot) {
+  // mins[k] = 第 k-1 → k 段最低高度（ft）
+  function band(pts, mins, ests, hot) {
     for (let k = 1; k < pts.length; k++) {
-      const fl = Math.max(fls[k - 1] || 0, fls[k] || 0) || null, ln = [pts[k - 1], pts[k]];
-      L.polyline(ln, { color: TC(fl), weight: hot ? 26 : 12, opacity: hot ? (ests[k] ? .22 : .42) : .16, lineCap: 'round', interactive: false, className: hot ? 'dband' : '' }).addTo(LY);
+      const ft = mins[k], ln = [pts[k - 1], pts[k]];
+      L.polyline(ln, { color: TC(ft ? ft / 100 : null), weight: hot ? 26 : 12, opacity: hot ? (ests[k] ? .25 : .45) : .16, lineCap: 'round', interactive: false, className: hot ? 'dband' : '' }).addTo(LY);
+    }
+  }
+  // 段旁边写最低高度（同一个高度连着的几段只写一次，写在最长那段中间）
+  const LBL = [];
+  function minLabels(pts, mins, info) {
+    let k = 1;
+    while (k < pts.length) {
+      let j = k, best = k, bl = -1;
+      while (j < pts.length && mins[j] === mins[k]) { const l = gc(pts[j - 1], pts[j]); if (l > bl) { bl = l; best = j; } j++; }
+      const ft = mins[k];
+      const a = pts[best - 1], b = pts[best], mid = a && b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : null;
+      if (ft && bl > 20 && !LBL.some(q => q.ft === ft && gc(q.p, mid) < 60)) {
+        LBL.push({ ft, p: mid });
+        const c = TC(ft / 100), dark = ft >= 16000, it = info[best] || {};
+        const tip = it.mea && it.mea >= it.fl ? 'MEA' : it.fl ? 'FMS' : '';
+        L.marker(mid, { interactive: false, zIndexOffset: 700, icon: L.divIcon({ className: '', html: '<div class="dmin" style="background:' + c + ';color:' + (dark ? '#fff' : '#300') + '">▼' + ftTxt(ft) + (tip ? '<i>' + tip + '</i>' : '') + '</div>', iconSize: [0, 0], iconAnchor: [0, 0] }) }).addTo(LY);
+      }
+      k = j;
     }
   }
   function draw(st) {
     if (!LY) LY = L.layerGroup().addTo(map);
     const active = st && st.use, mv = st && st.mode === 'in' ? Math.round((st.x || 0) / 4) : 0;
     const sig = st ? [st.mode, active && active.dp.d.id + active.side, st.next && st.next.d.id, mv, vis].join('|') : 'none';
-    if (sig === lastSig) return; lastSig = sig; LY.clearLayers(); GH.length = 0;
+    if (sig === lastSig) return; lastSig = sig; LY.clearLayers(); GH.length = 0; LBL.length = 0;
     if (!RT || !RT.length || !vis) return;
     RT.forEach(r => r.ds.forEach(x => {
       const isA = active && active.dp === x;
@@ -142,11 +176,19 @@
         if (!fx2.length) return;
         // 要飞的那组从飞机位置画起；其它的从 DP 画起
         const lead = hot ? leadIn(e) : [x.pos];
-        const pts = lead.concat(fx2.map(w => w.pos)), f0 = fx2[0].fl;
+        const pts = lead.concat(fx2.map(w => w.pos)), f0 = fx2[0].fl, M = meaMap(x.d);
+        const ids = lead.map((_, i) => i === lead.length - 1 ? x.d.id : null).concat(fx2.map(w => w.id));
         const fls = lead.map(() => f0).concat(fx2.map(w => w.fl)), ests = lead.map(() => false).concat(fx2.map(w => w.q === 'est'));
-        band(pts, fls, ests, hot);
+        const info = pts.map((_, k) => k ? legMin(M, ids[k - 1] || (k === 1 ? x.d.id : null), ids[k], fls[k - 1], fls[k]) : {});
+        // 掉头沿航路回去的那几段：用 DP 到第一个点的 MEA
+        const first = legMin(M, x.d.id, fx2[0].id, f0, f0);
+        for (let k = 1; k < lead.length; k++) info[k] = first;
+        if (lead.length) info[lead.length] = info[lead.length].mea ? info[lead.length] : first;
+        const mins = info.map(i => i.ft || null);
+        band(pts, mins, ests, hot);
+        if (hot) minLabels(pts, mins, info);
         L.polyline(pts, { color: e.col, weight: hot ? 3 : 2, opacity: hot ? .95 : .45, dashArray: hot ? '12 10' : '4 6', interactive: false, className: hot ? 'dflow' : '' }).addTo(LY);
-        if (hot) GH.push({ seg: pts, fls, col: e.col, code: e.code, n: fx2.length, lead: lead.length });
+        if (hot) GH.push({ seg: pts, fls, mins, col: e.col, code: e.code, n: fx2.length, lead: lead.length });
         fx2.forEach((w, k) => {
           const last = k === fx2.length - 1;
           L.circleMarker(w.pos, { radius: last ? 7 : 4, color: '#fff', weight: 1.5, fillColor: last ? e.col : TC(w.fl), fillOpacity: hot ? 1 : .6, interactive: false }).addTo(LY)
@@ -174,7 +216,7 @@
       let i = 1; while (i < g.len.length - 1 && g.len[i] < d) i++;
       const a = g.seg[i - 1], b = g.seg[i], k = (d - g.len[i - 1]) / Math.max(1e-6, g.len[i] - g.len[i - 1]);
       g.m.setLatLng([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
-      if (g.li !== i) { g.li = i; const fl = Math.max(g.fls[i - 1] || 0, g.fls[i] || 0); g.m.setTooltipContent('<span style="color:' + TC(fl) + '">≥FL' + (fl || '—') + '</span>'); }
+      if (g.li !== i) { g.li = i; const ft = g.mins[i]; g.m.setTooltipContent(ft ? '<span style="color:' + TC(ft / 100) + '">▼' + ftTxt(ft) + '</span>' : '—'); }
       const el = g.m.getElement(); if (el && el.firstChild) { el.firstChild.style.transform = 'rotate(' + Math.round(brgD(a, b)) + 'deg)'; el.style.opacity = f > 1 ? .3 : 1; }
     });
     ghRaf = requestAnimationFrame(ghStep);
@@ -191,11 +233,11 @@
     let el = $('dardc'); if (!el) { el = document.createElement('div'); el.id = 'dardc'; $('hud').parentNode.appendChild(el); el.addEventListener('click', ev => { const a = ev.target.closest('[data-dd]'); if (!a) return; ev.stopPropagation(); const k = a.dataset.dd; if (k === 'tog') { open = !open; lsSet('dard.txt', open ? '1' : '0'); tick(); } else if (k === 'vis') { vis = !vis; lsSet('dard.vis', vis ? '1' : '0'); lastSig = ''; tick(); } else if (k === 'info') sheet(); else if (k === 'full') { full = !full; lsSet('dard.full', full ? '1' : '0'); tick(); } }); }
     if (!RT || !RT.length || !st) { el.style.display = 'none'; place(); return; }
     el.style.display = 'block';
-    const hd = '<div class="dhd"><b>🏔 DARD</b> <span>' + th('飘降 / 释压逃逸', 'Driftdown / Depress. escape') + '<br><i class="dleg"><b style="color:#ff3b30">■</b>≥FL250 <b style="color:#ff8a00">■</b>≥170 <b style="color:#ffd60a">■</b>≥140 <b style="color:#30d158">■</b>' + th('更低', 'lower') + '</i></span><button data-dd="vis" title="map">' + (vis ? '🗺' : '🚫') + '</button><button data-dd="info">ⓘ</button><button data-dd="tog">✕</button></div>';
+    const hd = '<div class="dhd"><b>🏔 DARD</b> <span>' + th('飘降 / 释压逃逸', 'Driftdown / Depress. escape') + '<br><i class="dleg">' + th('最低高度', 'Min alt') + ' <b style="color:#30d158">■</b>&lt;10k ' + KEY.map(k => '<b style="color:' + RED(k[0]) + '">■</b>' + k[1]).join(' ') + '</i></span><button data-dd="vis" title="map">' + (vis ? '🗺' : '🚫') + '</button><button data-dd="info">ⓘ</button><button data-dd="tog">✕</button></div>';
     if (!open) {   // 只留一个小按钮：颜色点 = 现在该掉头（红）/ 继续（绿）；点一下才出文字
       const sd = st.mode === 'in' && st.use ? st.use.side : '';
       el.className = 'mini' + (sd ? ' ' + sd : '');
-      el.innerHTML = '<div class="dpill" data-dd="tog">🏔<i class="ddot"></i><span class="dkey"><b style="background:#ff3b30"></b><b style="background:#ff8a00"></b><b style="background:#ffd60a"></b><b style="background:#30d158"></b></span></div>';
+      el.innerHTML = '<div class="dpill" data-dd="tog">🏔<i class="ddot"></i><span class="dkey">' + KEY.slice().reverse().map(k => '<b style="background:' + RED(k[0]) + '"></b>').join('') + '<b style="background:#30d158"></b></span></div>';
       place(); return; }
     let h = hd;
     if (st.mode === 'out') {
