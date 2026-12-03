@@ -92,7 +92,7 @@
     for (const k of Object.keys(q)) { const set = Object.assign({}, q[k]), t = set._t; delete set._t;
       try { const r = await fetch(clockUrl() + '?k=' + encodeURIComponent(lsGet('key')), { method: 'POST', body: JSON.stringify({ action: 'stput', k, set, t }) }); const j = JSON.parse(await r.text()); if (j.ok) { delete q[k]; lsSet('stq', JSON.stringify(q)); } } catch (e) {} }
   }
-  window.CLOUD = { upload, sync, sbUp, stPut, ekUp };
+  window.CLOUD = { upload, sync, sbUp, stPut, ekUp, gh };
   setTimeout(ekUp, 8000); window.addEventListener('online', () => setTimeout(ekUp, 3000));
   window.addEventListener('online', () => { stFlush(); sync(true); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && navigator.onLine) { stFlush(); sync(true); } });   // 一打开就同步

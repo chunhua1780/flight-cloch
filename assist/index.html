@@ -128,6 +128,30 @@ button{font-family:inherit}
 #recenter svg{fill:none;stroke:var(--blue);stroke-width:2;stroke-linejoin:round;transform:rotate(0deg)}
 #recenter.on svg{fill:var(--blue)}
 #b-leg{position:absolute;left:10px;top:10px;z-index:510;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--hud);color:var(--text);font-size:17px;cursor:pointer;padding:0}
+#dardc{position:absolute;left:10px;bottom:180px;z-index:516;width:min(400px,calc(100% - 80px));max-height:calc(100% - 320px);overflow:auto;background:var(--hud);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13px;box-shadow:0 2px 12px rgba(0,0,0,.35);-webkit-overflow-scrolling:touch}
+#dardc.in{border:2px solid var(--amber);animation:dpul 2s ease-in-out infinite}
+#dardc.mini{width:auto;padding:4px 8px}
+@keyframes dpul{50%{box-shadow:0 0 0 5px rgba(243,177,60,.25)}}
+.dhd{display:flex;align-items:center;gap:6px}.dhd span{color:var(--dim);font-size:11px;flex:1}.dhd button{background:var(--btn);border:1px solid var(--line);color:var(--text);border-radius:7px;min-width:30px;height:26px;font-size:13px}
+.dline{margin-top:5px}.dbig{font-size:20px;font-weight:700;color:var(--gold)}.dsub{color:var(--dim);font-size:11px;margin-top:3px}
+.dnow{margin:7px 0 4px;padding:5px 8px;border-radius:8px;font-size:14px;background:var(--btn)}.dnow.back{background:rgba(255,93,85,.18);color:var(--red)}.dnow.fwd{background:rgba(63,207,127,.16);color:var(--green)}
+.dnow.back b,.dnow.fwd b{font-size:16px}
+.desc{border-left:4px solid;padding:3px 0 3px 8px;margin:4px 0}.desc.big{background:var(--card);border-radius:0 8px 8px 0}
+.dcode{font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}.desc.big .dcode{font-size:16px}.ddest{font-weight:400;color:var(--dim);font-size:11px}
+.dseq{font-size:12px;line-height:1.7}.dseq span{white-space:nowrap}.dseq i{font-style:normal;font-weight:700}.dseq b{color:var(--dim);margin:0 3px}
+.dwarn{margin:6px 0;padding:6px 8px;border-radius:8px;background:rgba(255,93,85,.2);border:1px solid var(--red);font-size:13px;animation:dwb 1s steps(2) infinite}
+@keyframes dwb{50%{border-color:transparent}}
+.dfoot{color:var(--dim);font-size:10px;margin-top:6px}
+.ddp{display:inline-block;white-space:nowrap;font-size:11px;font-weight:700;color:#0b1220;background:var(--amber);border-radius:4px;padding:1px 5px;box-shadow:0 0 4px #000}
+.ddp.on{background:var(--red);color:#fff;animation:ddpp 1s ease-in-out infinite}
+@keyframes ddpp{50%{transform:scale(1.18)}}
+path.dflow{animation:dflow .9s linear infinite}@keyframes dflow{to{stroke-dashoffset:-24}}
+path.dglow{animation:dglow 1.4s ease-in-out infinite}@keyframes dglow{50%{stroke-opacity:.05}}
+.dwp{font-size:11px}
+#dardsh{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px}
+#dardsh .dbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:760px;width:100%;max-height:100%;overflow:auto;padding:12px 14px;font-size:13px;-webkit-overflow-scrolling:touch}
+.dcor{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.dct{font-weight:700;font-size:14px}.ddpb{margin:8px 0 8px 6px}
+.dmea{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--dim);margin-top:4px}
 #wwarn{position:absolute;left:50px;top:10px;z-index:515;display:flex;flex-direction:column;gap:6px;max-width:min(360px,calc(100% - 120px))}
 .ww{background:var(--hud);border:2px solid var(--amber);border-radius:12px;padding:8px 32px 8px 10px;position:relative;box-shadow:0 4px 18px rgba(0,0,0,.4);animation:wwp 2s ease-in-out infinite}
 .ww.r{border-color:var(--red)}@keyframes wwp{50%{box-shadow:0 0 0 4px rgba(243,177,60,.25)}}
@@ -595,6 +619,7 @@ html.pro #b-iv{display:none!important}
 <script src="ofplib.js"></script>
 <script src="docread.js"></script>
 <script src="rmate.js"></script>
+<script src="dard.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -1007,6 +1032,7 @@ function drawRoute() {
   L_plane.on('dragend', () => { S.dragging = false; S.dragAt = Date.now(); lastList = 0; S.userScroll = 0; tick(); });
   drawFirCircles();
   fitVis(L_route.getBounds());
+  if (window.DARD) try { DARD.route(); } catch (e) {}
 }
 // 每个管制区：以进入点和移交点为直径画一个圆，点圆里任何地方 → 这个管制区的通告
 function drawFirCircles() {
@@ -1226,6 +1252,7 @@ function tick() {
     (cf ? '<div class="c cur" onclick="openFir(\'' + cf.code + '\')"><div class="k" style="color:#f2b8ff">' + th('当前管制区', 'Current FIR') + ' ⓘ</div><div class="v">' + esc(cf.name.replace(/ (FIR|UIR)$/, '')) + ' <span style="font-size:12px;color:var(--dim)">' + cf.code + '</span>' + (firNotams(cf.code, cf.tIn, cf.tOut).some(x => x.lv === 'red') ? ' <span class="t-red">●</span>' : firNotams(cf.code, cf.tIn, cf.tOut).some(x => x.lv === 'amber') ? ' <span class="t-amber">●</span>' : '') + '</div></div>' : '') +
     (nf ? '<div class="c fir' + (nf.t - el <= 10 ? ' soon' : '') + '"><div class="k" style="color:#f2b8ff">📻 ' + (nf.t - el <= 10 ? th('准备换频率', 'Change frequency') + ' · ' + Math.max(0, Math.round(nf.t - el)) + ' min' : th('下个移交', 'Next FIR')) + '</div><div class="v num">' + nf.wp + ' ▸ ' + nf.name.replace(/ FIR$/, '') + ' ' + hmZ(atP(nf.t)) + '</div></div>' : '');
   renderList(); wwarn(el); zfwBox();
+  if (window.DARD) try { DARD.tick(); } catch (e) {}
 }
 
 /* ---------------- 重量提醒：起飞接近最大起飞重量 / 落地接近最大落地重量 ---------------- */
@@ -1781,7 +1808,7 @@ function setFix(fx) {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v135';
+const APPV = 'v136';
 // 产品版（卖给别的飞行员）：用他自己的后台；面试题库等只给我自己的功能隐藏
 const PRO = window.__ED === 'pro' || lsGet('ed') === 'pro'; if (PRO) document.documentElement.classList.add('pro');
 const DEF_CLOCK = PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';
