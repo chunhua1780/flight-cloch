@@ -73,3 +73,8 @@ Owner: Emirates B777 pilot. Replies in Chinese, plain language. All times UTC. E
 ## v142（2026-12-05）
 - 「当前备降」顶上不再显示目的地（迪拜）天气卡（LIVE.impact），太占地方；「目的地/备降」里照旧。
 - checkUpdate 另外直接拿 sw.js（no-store，SW 放行）比版本号；网上更新就显示绿条，点了 forceReload。
+
+## v143 / pnl-v118（2026-12-05）ETOPS 读不出来的真正原因
+- iPad 上 S.ofp 是保存的「解析结果」（fa.ofp），旧版本解析的没有 etops；解析规则改了却没把 OFP.PV 加 1，所以不会用原文重读。现在 PV 11→12（以后改 ofp.js 一定要加 PV）。
+- Panel 摘要 SV 8→9：旧的 legs 有网时用新解析器重新读（etp / ENTRY/EXIT 坐标 / 距离）。
+- Assist 载入 OFP 的提示里直接写「ETOPS 180 · ENTRY1 +2h15 → EXIT1 +2h27 (ZLIC / ZWWW)」，并弹一次 toast。

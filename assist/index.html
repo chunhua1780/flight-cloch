@@ -1608,6 +1608,11 @@ function useText(txt) {
   const nA = Object.keys(r.airports).length, nN = Object.values(r.notams).reduce((s, x) => s + x.length, 0);
   $('msg').style.color = 'var(--green)';
   $('msg').textContent = '✅ ' + r.flight.no + ' ' + r.flight.dep + '→' + r.flight.arr + '：' + tt(r.navlog.length + ' 个航路点（' + Object.keys(r.fixes).length + ' 个有坐标），' + nA + ' 个机场天气，' + nN + ' 条 NOTAM', r.navlog.length + ' waypoints (' + Object.keys(r.fixes).length + ' with coords), WX for ' + nA + ' airports, ' + nN + ' NOTAMs') + (r.warnings.length ? '\n⚠️ ' + r.warnings.join('; ') : '');
+  // 一载入就说清楚：ETOPS / RCF
+  if (r.flight.etops || (r.etops && r.etops.segs && r.etops.segs.length)) { const E = r.etops || {}, sg = (E.segs || []).map(q => 'ENTRY' + q.n + ' +' + dur(q.entry ? q.entry.t : 0) + ' → EXIT' + q.n + ' +' + dur(q.exit ? q.exit.t : 0) + ' (' + [q.entry && q.entry.ap, q.exit && q.exit.ap].filter(Boolean).join(' / ') + ')').join('；');
+    $('msg').textContent += ' · ETOPS ' + (E.mins || '') + (sg ? ' · ' + sg : '') + (r.flight.rcf ? ' · RCF' : '');
+    setTimeout(() => toast('<b>ETOPS ' + (E.mins ? E.mins + ' min' : '') + '</b>' + (r.flight.rcf ? ' · RCF' : '') + (sg ? '<br>' + esc(sg) : '<br>' + th('OFP 里没读到 ENTRY / EXIT 点', 'No ENTRY/EXIT points found')), 8000), 2800); }
+  else if (r.flight.rcf) $('msg').textContent += ' · RCF';
   drawRoute(); lastList = 0; tick();
   // 同时发给家里的时钟（飞行时间 + 航路 + 注册号）：有网马上发，没网等有网自动发
   syncClock(true).then(() => { const ok = +lsGet('syncok') || 0; $('msg').innerHTML += '<br>' + (!lsGet('key') ? '<span class="t-amber">' + th('还没填口令，没有发给时钟', 'No key — not sent to the clock') + '</span>' : lsGet('pending') ? '⏳ ' + th('没网：有网时自动发给时钟', 'Offline — will send to the clock automatically') : Date.now() - ok < 60000 ? '🏠 ' + th('已同时发给时钟（飞行时间 + 航路）', 'Sent to the clock (times + route)') : ''); });
@@ -1880,7 +1885,7 @@ function drawDct() {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = (S.dct ? '✈ ' + th('直飞', 'DCT') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ' + Math.round(S.dct.d) + ' NM · ' + S.dct.gs + ' kt' : '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b>') + ' · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v142';
+const APPV = 'v143';
 // 产品版（卖给别的飞行员）：用他自己的后台；面试题库等只给我自己的功能隐藏
 const PRO = window.__ED === 'pro' || lsGet('ed') === 'pro'; if (PRO) document.documentElement.classList.add('pro');
 const DEF_CLOCK = PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';

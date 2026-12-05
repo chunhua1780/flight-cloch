@@ -12,7 +12,7 @@ function llName(id) {
  */
 (function (root) {
   'use strict';
-  const PV = 11;                                                              // 解析器版本：改了解析规则就加 1，页面会用保存的原文重新读
+  const PV = 12;                                                              // 解析器版本：改了解析规则就加 1，页面会用保存的原文重新读
   const MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 };
   const hhmm = s => s ? (+s.slice(0, 2)) * 60 + (+s.slice(2, 4)) : null;      // "0752" → 472 分钟
   const ll = s => {                                                          // "N2151.5" / "E11232.8" → 度
