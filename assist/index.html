@@ -1407,6 +1407,27 @@ function wwZ() { const o = S.ofp; if (!o) return; const k = o.flight.no + o.flig
 
 /* ---------------- 列表 ---------------- */
 // 天气：主要一行 + 可能的情况（按语言）
+// 城市名：中文界面显示中文（第一次见到的城市有网时自动翻译一次，存在本机）
+let CZH = {}; try { CZH = JSON.parse(lsGet('cityzh') || '{}'); } catch (e) {}
+const czq = new Set(); let czT = 0;
+function cityOf(c) {
+  const en = (c.db && c.db[2]) || c.name || ''; if (!en || LANG === 'en') return en;
+  if (CZH[en]) return LANG === 'both' ? CZH[en] + ' ' + en : CZH[en];
+  czq.add(en); clearTimeout(czT); czT = setTimeout(cityFetch, 1500); return en;
+}
+async function cityFetch() {
+  const L = [...czq].filter(x => !CZH[x]).slice(0, 40); czq.clear(); if (!L.length || !navigator.onLine || !lsGet('key')) return;
+  try { const r = await fetch(clockUrl() + '?k=' + encodeURIComponent(lsGet('key')), { method: 'POST', body: JSON.stringify({ action: 'translate', texts: L, to: 'zh-CN' }) });
+    const j = JSON.parse(await r.text()); if (!j.ok) return; j.out.forEach((t, k) => { if (t) CZH[L[k]] = String(t).replace(/市$/, ''); }); lsSet('cityzh', JSON.stringify(CZH)); lastList = 0; renderList(true); } catch (e) {}
+}
+// 跑道一行：用哪条、多长、机场标高（不算逆风侧风）
+function rwLine(c, a) {
+  const pk = a.rw && a.rw.pick, el = c.db ? c.db[5] : null;
+  if (!pk && el == null) return '';
+  return (pk ? '<b>' + (a.rw.atis ? 'ATIS ' : '') + th('跑道', 'RWY') + ' ' + esc(pk.id) + '</b>' + (pk.len ? ' · ' + Number(pk.len).toLocaleString('en') + ' ft' : '') : '') +
+    (el != null ? (pk ? ' · ' : '') + th('标高', 'elev') + ' ' + Number(el).toLocaleString('en') + ' ft' : '') +
+    (a.rw && a.rw.allLimited ? ' <span class="t-red">' + th('所有跑道都有限制', 'all runways restricted') + '</span>' : '');
+}
 function wxHtml(a, t) {
   if (!a.w) return th('OFP 里没有这个机场的天气', 'No WX for this airport in the OFP');
   if (a.src === 'none') return '<span class="t-amber">' + th('OFP 里的预报没有覆盖 ', 'OFP forecast does not cover ') + hmZ(t) + '</span>';
@@ -1420,11 +1441,10 @@ function card(c, t, d, mins, cur) {
   const cat = c.ek ? catAt(c.ek, t) : null;
   const tags = (c.ek && c.ek.a ? '<span class="tag">' + th(c.ek.a + ' 类', 'Cat ' + c.ek.a) + '</span>' : '') + (c.roles || []).map(roleTag).join('');
   const hs = ekHints(c.ek, t).filter(h => h.lv !== 'info').slice(0, 2);
-  const pk = a.rw && a.rw.pick;
-  const rw = pk ? '<b>' + (a.rw.atis ? 'ATIS ' : a.rw.obs ? '🛰 ' : '') + th('跑道', 'RWY') + ' ' + esc(pk.id) + '</b>' + (pk.head == null ? '' : ' · ' + th('逆风', 'head') + ' ' + pk.head + ' / ' + th('侧风', 'cross') + ' ' + pk.cross + (pk.tail ? ' / <span class="t-amber">' + th('顺风', 'tail') + ' ' + pk.tail + '</span>' : '')) + (a.rw.allLimited ? ' <span class="t-red">' + th('所有跑道都有限制', 'all runways restricted') + '</span>' : '') : '';
+  const rw = rwLine(c, a);
   const nt = a.notes.filter(n => n.lv !== 'info').slice(0, 3).map(n => '<span class="t-' + n.lv + '">● ' + th(esc(n.zh), esc(n.en || n.zh)) + '</span>').join('　');
   return '<div class="ap' + (cur ? ' cur' : '') + '" onclick="openSheet(\'' + c.icao + '\')" style="border-left:5px solid ' + (CATC[cat] || '#22304a') + '"><div class="h">' + catTag(cat) + '<span class="dot ' + dotc + '"></span><span class="id">' + c.icao + '</span>' +
-    '<span class="nm">' + esc(c.iata || '') + ' ' + esc((c.db && c.db[2]) || c.name || '') + tags + '</span>' +
+    '<span class="nm">' + esc(cityOf(c)) + ' <small>' + esc(c.iata || '') + '</small>' + tags + '</span>' +
     '<span class="d num">' + (d != null ? Math.round(d) + ' nm · ' + Math.round(mins) + ' min' : '') + ' · ETA ' + hmZ(t) + '</span></div>' +
     '<div class="w wl">' + wxHtml(a, t) + '</div>' +
     (c.ek || !S.EK ? '' : '<div class="hint t-amber">' + th('不在公司机场授权表里', 'Not in the authorisation table') + '</div>') +
@@ -1535,7 +1555,7 @@ function timeline(usable) {
     const nt = r.a.notes.filter(n => n.lv === 'red')[0], hh = r.h[0];
     const warn = hh || nt ? '<div class="hn ' + (hh ? 't-' + hh.lv : 't-red') + '">' + (hh ? th(esc(hh.zh), esc(hh.en)) : th(esc(nt.zh), esc(nt.en || nt.zh))) + '</div>' : '';
     html += '<div class="tr' + (r.t < el - 1 ? ' past' : '') + (dnow <= R1 ? ' in1' : '') + '" onclick="openSheet(\'' + r.c.icao + '\')"><span class="tm">' + hmZ(tt0) + '</span>' + catTag(cat) +
-      '<span class="dot ' + { green: 'g', amber: 'a', red: 'r', none: 'x' }[r.a.rate] + '"></span><span class="ic">' + r.c.icao + '</span><span class="nm2">' + esc((r.c.db && r.c.db[2]) || r.c.name || '') + warn + '</span><span class="xd">' + th('离航路', 'off') + ' ' + Math.round(r.x) + ' nm' + (dnow <= R2 ? '<br>' + th('现距', 'now') + ' ' + Math.round(dnow) : '') + '</span></div>';
+      '<span class="dot ' + { green: 'g', amber: 'a', red: 'r', none: 'x' }[r.a.rate] + '"></span><span class="ic">' + r.c.icao + '</span><span class="nm2">' + esc(cityOf(r.c)) + warn + '</span><span class="xd">' + th('离航路', 'off') + ' ' + Math.round(r.x) + ' nm' + (dnow <= R2 ? '<br>' + th('现距', 'now') + ' ' + Math.round(dnow) : '') + '</span></div>';
   });
   firs.forEach(f => { if (!nowDone && f.t > el) { html += nowbar(); nowDone = true; } html += '<div class="firrow" onclick="openFir(\'' + f.code + '\')">◆ ' + hmZ(atP(f.t || 0)) + ' ' + f.wp + ' ▸ ' + f.name + ' (' + f.code + ')' + firDot(f.code) + '</div>'; });
   if (!nowDone) html += nowbar();
@@ -1581,9 +1601,9 @@ function apBrief(c, t, d, a) {
   const raw = [].concat(c.metar && c.metar.length ? ['METAR ' + c.metar[c.metar.length - 1]] : [], c.taf && c.taf.length ? ['TAF ' + c.taf.join(' ')] : []).join('\n');
   const hs = ekHints(c.ek, t).filter(x => x.lv !== 'info');
   const nt = a.notes.filter(n => n.lv !== 'info').slice(0, 5);
-  const rw = pk ? '<b>' + esc(pk.id) + '</b>' + (pk.head == null ? '' : ' · ' + th('逆风', 'head') + ' ' + pk.head + ' · ' + th('侧风', 'cross') + ' ' + pk.cross + (pk.tail ? ' · <span class="t-amber">' + th('顺风', 'tail') + ' ' + pk.tail + '</span>' : '')) + (a.rw.atis ? ' <span class="bdim">(ATIS)</span>' : '') + (a.rw.allLimited ? ' <span class="t-red">' + th('所有跑道都有限制', 'all runways restricted') + '</span>' : '') : '';
+  const rw = rwLine(c, a);
   return '<div class="sbrief"><button class="btn sm" style="float:right" onclick="closeSheet()">' + th('关闭', 'Close') + '</button>' +
-    '<div class="bh">' + (cat ? catTag(cat) : '') + '<b class="bid">' + c.icao + '</b> <span class="bdim">' + esc(c.iata || '') + ' ' + esc((c.db && c.db[2]) || c.name || '') + '</span></div>' +
+    '<div class="bh">' + (cat ? catTag(cat) : '') + '<b class="bid">' + c.icao + '</b> <b>' + esc(cityOf(c)) + '</b> <span class="bdim">' + esc(c.iata || '') + ' · ' + esc((c.db && c.db[1]) || '') + '</span></div>' +
     (d != null ? '<div class="bdim" style="margin-top:2px">' + Math.round(d) + ' nm · ETA <b style="color:var(--text)">' + hmZ(t) + '</b></div>' : '') +
     '<div class="brow"><span class="bk">' + th('天气', 'WX') + '</span><span><span class="dot ' + dot + '"></span>' + wxHtml(a, t) + (raw ? ' <span class="braw-b" onclick="this.parentNode.parentNode.nextSibling.classList.toggle(\'on\')">' + th('原文', 'raw') + '</span>' : '') + '</span></div>' +
     (raw ? '<div class="braw">' + esc(raw) + '</div>' : '<div></div>') +
@@ -1959,7 +1979,7 @@ function drawDct() {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = (S.dct ? '✈ ' + th('直飞', 'DCT') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ' + Math.round(S.dct.d) + ' NM · ' + S.dct.gs + ' kt' : '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b>') + ' · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v148';
+const APPV = 'v149';
 // 产品版（卖给别的飞行员）：用他自己的后台；面试题库等只给我自己的功能隐藏
 const PRO = window.__ED === 'pro' || lsGet('ed') === 'pro'; if (PRO) document.documentElement.classList.add('pro');
 const DEF_CLOCK = PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';
