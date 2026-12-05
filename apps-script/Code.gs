@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-12-06b';
+const BACKEND_VER = '2026-12-07a';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -189,6 +189,7 @@ function doGet(e) {
   if (p.action === 'ver') { let u = null; try { u = JSON.parse(PropertiesService.getScriptProperties().getProperty('upd_last') || 'null'); } catch (x) {} let ao = null; try { ao = JSON.parse(PropertiesService.getScriptProperties().getProperty('aofp_last') || 'null'); } catch (x) {} return out_({ ok: true, v: BACKEND_VER, loader: globalThis.__LOADER || 0, lastCheck: globalThis.__LOADER ? null : u, mailOfp: ao }); }
   try {
     if (p.action === 'clock') return out_(clockApp_(p));
+    if (p.action === 'ownkey') return out_(ownKey_(p));   // 后台主人用谷歌登录（Flight Assist / Panel）：自动拿到口令，新设备、新网址不用再手输
     if (p.action === 'licg') return out_(licByGoogle_(p));   // CrewDeck 服务器：用谷歌登录找到这个人的激活码（码表 e = 邮箱）/ 验证码对不对（不占设备名额）
     if (p.action === 'paid') return out_(clockPaid_(p));   // 网上付款成功（crewdeck.app 的 Ziina 订单）：发年费码或续一年
     if (p.action === 'trial') return out_(clockTrial_(p));   // 网站上自助领 30 天试用码（每个员工号一次）   // 时钟代码不放公开网站：验证员工号 + 激活码 + 设备后从私有仓库发出
@@ -1695,6 +1696,16 @@ function clockApp_(p) {
 // action=licg&at=<谷歌 access token>：谷歌确认邮箱（必须是 CrewDeck 的客户端发的令牌）→ 码表里 e = 这个邮箱的码 → 返回
 // 加 &air=&staff=&code=：只验证这个码对不对（不登记设备），对了顺便把邮箱写进码表（以后换设备、重装都自动找到）
 const CD_CLIENT = '767128796263-b4ttbmea3a4tmlhha9pg3uaamf01iume.apps.googleusercontent.com';
+// 后台主人（部署这个后台的谷歌账号，或脚本属性 OWNER_EMAILS 里列的邮箱）用谷歌登录 → 返回口令。别人登录 → 拒绝
+function ownKey_(p) {
+  const em = gTokenEmail_(String(p.at || '')); if (!em) { Utilities.sleep(800); return { ok: false, error: 'google sign-in not valid' }; }
+  let own = ''; try { own = String(Session.getEffectiveUser().getEmail() || '').toLowerCase(); } catch (e) {}
+  const extra = String(PropertiesService.getScriptProperties().getProperty('OWNER_EMAILS') || '').toLowerCase().split(/[\s,;]+/).filter(String);
+  if (!OFP_POST_KEY) return { ok: false, error: 'no password set on the backend' };
+  if (em !== own && extra.indexOf(em) < 0) return { ok: false, error: 'not the owner', email: em };
+  return { ok: true, k: OFP_POST_KEY, email: em };
+}
+
 function gTokenEmail_(at) {
   try { const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(at), { muteHttpExceptions: true });
     if (r.getResponseCode() !== 200) return ''; const j = JSON.parse(r.getContentText());
