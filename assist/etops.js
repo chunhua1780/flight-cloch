@@ -7,7 +7,7 @@
   'use strict';
   const R = 3440.065, rad = x => x * Math.PI / 180, NM = 1852, RING = 420;
   const gc = (a, b) => { const p1 = rad(a[0]), p2 = rad(b[0]), dl = rad(b[1] - a[1]); return 2 * R * Math.asin(Math.sqrt(Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2)); };
-  let LY = null, sig = '';
+  let LY = null, sig = '', prevU = 0;   // prevU：点了 ETOPS 标签后预览绿圈到这个时间
 
   const isEtops = () => { const o = S.ofp; return !!(o && ((o.flight && o.flight.etops) || (o.etops && o.etops.segs && o.etops.segs.length))); };
   // OFP 号后面的标签：「OFP 12 · ETOPS 180 · RCF」
@@ -20,6 +20,7 @@
     const E = S.ofp.etops || {}, tr = S.ofp.times.trip || 0, segs = E.segs || [];
     for (let i = 0; i < segs.length; i++) { const s = segs[i], a = s.entry ? s.entry.t : 0, b = s.exit ? s.exit.t : (segs[i + 1] && segs[i + 1].entry ? segs[i + 1].entry.t : tr);
       if (el >= a - 20 && el <= b + 10) return { s, a, b }; }
+    if (Date.now() < prevU && segs.length) { const s = segs.find(x => (x.entry ? x.entry.t : 0) > el) || segs[segs.length - 1]; return { s, a: 0, b: 0, prev: true }; }
     return null;
   }
   function aps(s) { const out = []; [s.entry && s.entry.ap, s.exit && s.exit.ap].forEach(c => { if (c && out.indexOf(c) < 0) out.push(c); }); return out.map(c => ({ c, p: apPos(c) })).filter(x => x.p); }
@@ -28,8 +29,9 @@
   function mark(st) { document.querySelectorAll('.etag').forEach(e => e.classList.toggle('on', !!(st && st.out))); }
   function info() {
     const E = S.ofp && S.ofp.etops; if (!E) return;
+    if ((E.segs || []).length) { prevU = Date.now() + 60000; sig = '-'; tick(); }   // 不在区段也让绿圈显示 1 分钟看看
     const rows = (E.segs || []).map(s => '<div>ENTRY' + s.n + ' <b>' + (s.entry ? hmZ(atP(s.entry.t)) : '—') + '</b> ' + esc(s.entry && s.entry.ap || '') + ' → EXIT' + s.n + ' <b>' + (s.exit ? hmZ(atP(s.exit.t)) : '—') + '</b> ' + esc(s.exit && s.exit.ap || '') + '</div>').join('');
-    toast('<b>ETOPS' + (E.mins ? ' ' + E.mins + ' min' : '') + '</b>' + (S.ofp.flight.rcf ? ' · RCF ' + th('减少应急油', 'reduced contingency fuel') : '') + rows + '<div style="font-size:11px;opacity:.75">' + th('绿圈 = 机场 420 NM；在圈外 = ETOPS 区域', 'Green = 420 NM from the airport; outside = ETOPS area') + '</div>', 9000);
+    toast('<b>ETOPS' + (E.mins ? ' ' + E.mins + ' min' : '') + '</b>' + (!(E.segs || []).length ? '<div>' + th('OFP 里没读到 ETOPS INFORMATION 的 ENTRY / EXIT 点，画不了距离圈', 'No ENTRY/EXIT points found in the OFP') + '</div>' : '') + (S.ofp.flight.rcf ? ' · RCF ' + th('减少应急油', 'reduced contingency fuel') : '') + rows + '<div style="font-size:11px;opacity:.75">' + th('绿圈 = 机场 420 NM；在圈外 = ETOPS 区域', 'Green = 420 NM from the airport; outside = ETOPS area') + '</div>', 9000);
   }
 
   function tick() {
@@ -38,7 +40,7 @@
     if (!isEtops()) { if (sig) { LY.clearLayers(); sig = ''; } mark(null); return; }
     const el = S.elView || 0, sn = segNow(el), pos = S.cur && S.cur.pos;
     let st = null;
-    if (sn && pos) { const A = aps(sn.s).map(a => Object.assign(a, { d: gc(pos, a.p) })); if (A.length) st = { s: sn.s, A, out: A.every(a => a.d > RING) }; }
+    if (sn && pos) { const A = aps(sn.s).map(a => Object.assign(a, { d: gc(pos, a.p) })); if (A.length) st = { s: sn.s, A, out: !sn.prev && A.every(a => a.d > RING) }; }
     mark(st);
     // 快到 / 在 ETOPS 区段：两个 ETOPS 机场圈出来 + 420 NM 绿圈
     const sg = st ? st.s.n + '|' + st.A.map(a => a.c).join(',') + '|' + st.out : '';

@@ -56,7 +56,7 @@ function llName(id) {
     out.flight = { no: 'EK' + h[1], digits: h[1], date: h[2] + h[3], dateUTC, dep: h[4], depIata: h[5], arr: h[6], arrIata: h[7], type: normType(h[8] || ''), reg: normReg(reg || splitTR(h[8] || '')[1]) };
     // OFP 编号「OFP:34/0/1」：同一航班同一天可能有好几份，数字越大越新
     // 两个斜杠：中间的数字不是 0 = 减少应急油（RCF）；最后的数字不是 0 = ETOPS 航线
-    { const n = /\bOFP:\s*(\d+)\/(\d+)\/(\d+)/.exec(T); out.flight.ofpn = n ? +n[1] : 0; out.flight.rcf = n ? +n[2] : 0; out.flight.etops = n ? +n[3] : 0; }
+    { const n = /\bOFP\s*:\s*(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)/.exec(T); out.flight.ofpn = n ? +n[1] : 0; out.flight.rcf = n ? +n[2] : 0; out.flight.etops = n ? +n[3] : 0; }
     // ATC 呼号：ATC 飞行计划「(FPL-UAE2AK-IS」，或抬头第二行「UAE9873」（呼号可能和航班号不一样）
     { const c1 = /\(FPL-([A-Z]{3}[A-Z0-9]{1,5})-/.exec(T), c2 = /^\s*((?:UAE)[A-Z0-9]{1,5})\b/m.exec(T); out.flight.cs = (c1 && c1[1]) || (c2 && c2[1]) || ''; }
 
@@ -149,6 +149,8 @@ function llName(id) {
         // 航路行：航路名 [=]? [航向]? 距离 风/
         const a = /^\s*(\S+)\s+(?:=\s*)?(?:(\d{3})\s+)?(\d{3})\s+(?:\d{2}\/\d{3}|\d{2}\/[PM]\d{2})/.exec(l);
         if (a) { pendDist += +a[3]; eq = /^\s*\S+\s+=/.test(l); pendAwy = a[1]; if (a[2]) { pendMt = +a[2]; lastMt = +a[2]; } }
+        // ETOPS ENTRY / EXIT 前面那一行只有距离：「   121    /    017」（以前漏算，后面的累计距离少了一截）
+        else { const d = /^\s{6,}(\d{1,4})\s+\/\s/.exec(l); if (d) pendDist += +d[1]; }
       }
       // 最后一行是目的地机场（OMDW/30 … 0752）
       const last = out.navlog[out.navlog.length - 1];
@@ -237,17 +239,19 @@ function llName(id) {
     if (!out.navlog.length) out.warnings.push('没读到导航日志（航路点和时间）');
     if (Object.keys(out.fixes).length < 3) out.warnings.push('没读到航路点坐标（高空风表那几页）');
     // ---------- ETOPS：规则时间 + 各区段的进入 / 退出点（ENTRYn / EXITn）和对应的机场 ----------
-    { const E = { mins: 0, segs: [] }, m = /ETOPS\s+(\d{2,3})\s+MINS/.exec(T); if (m) E.mins = +m[1];
+    { const E = { mins: 0, segs: [] }, m = /ETOPS\s*(?:RULE\s*)?:?\s*(\d{2,3})\s*MIN/.exec(T); if (m) E.mins = +m[1];
       const i0 = T.search(/ETOPS\s+INFORMATION/);
       if (i0 >= 0) { let ap = null; const P = {};
         for (const ln of T.slice(i0, i0 + 4000).split('\n').slice(1)) {
           if (/^\s*POSN\s/.test(ln)) break;
-          const a = /^([A-Z]{4})\s+LAT\/LONG/.exec(ln); if (a) { ap = a[1]; continue; }
-          const e = /^(ENTRY|EXIT)(\d+)\s+([NS])(\d{2})(\d{2}(?:\.\d)?)\s+([EW])(\d{3})(\d{2}(?:\.\d)?)\s+\S+\s+(\d{1,2})\.(\d{2})/.exec(ln);
+          const a = /^\s*([A-Z]{4})\s+LAT\s*\/\s*LONG/.exec(ln); if (a) { ap = a[1]; continue; }
+          const e = /^\s*(ENTRY|EXIT)\s*(\d+)\s+([NS])\s?(\d{2})(\d{2}(?:\.\d+)?)\s+([EW])\s?(\d{3})(\d{2}(?:\.\d+)?)\s+(?:\S+\s+)?(\d{1,2})[.:](\d{2})\b/.exec(ln);
           if (e) { const lat = (+e[4] + +e[5] / 60) * (e[3] === 'S' ? -1 : 1), lon = (+e[7] + +e[8] / 60) * (e[6] === 'W' ? -1 : 1), q = P[e[2]] = P[e[2]] || { n: +e[2] };
             q[e[1] === 'ENTRY' ? 'entry' : 'exit'] = { pos: [lat, lon], t: +e[9] * 60 + +e[10], ap }; ap = null; } }
         E.segs = Object.keys(P).map(k => P[k]).sort((a, b) => a.n - b.n); }
-      out.etops = E; }
+      out.etops = E;
+      // 斜杠没读到也算：有 ETOPS 区段 = ETOPS 航线
+      if (!out.flight.etops && E.segs.length) out.flight.etops = 1; }
     return out;
   }
 
