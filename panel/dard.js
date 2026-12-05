@@ -91,49 +91,68 @@
     ST = state(pos); return ST;
   }
   function mapDraw(g, xy, L, pos, LT) {
+    const drawDP = () => {
+    // DP：菱形（正在用的那个：三色屏红色，黑白屏黑色）；画在逃逸航路上面
+    st.all.forEach(x => { const q = xy(x.pos[0], x.pos[1]), on = st.use && st.use.dp === x; g.save(); g.translate(q[0], q[1]); g.rotate(Math.PI / 4); g.fillStyle = on ? (LT ? '#000' : '#d00000') : '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.fillRect(-6, -6, 12, 12); g.strokeRect(-6, -6, 12, 12); g.restore(); dpLab(q, 'DP ' + x.d.id, on); });
+    };
     const st = prep(L, pos); if (!st) return;
-    const dpLab = (q, t, on) => { g.font = '900 13px sans-serif'; const tw = g.measureText(t).width; g.fillStyle = on ? '#000' : '#fff'; g.fillRect(q[0] + 8, q[1] - 9, tw + 8, 18); g.strokeStyle = '#000'; g.lineWidth = 1.5; g.strokeRect(q[0] + 8, q[1] - 9, tw + 8, 18); g.fillStyle = on ? '#fff' : '#000'; g.fillText(t, q[0] + 12, q[1] + 5); };
-    // DP：黑色菱形
-    st.all.forEach(x => { const q = xy(x.pos[0], x.pos[1]), on = st.use && st.use.dp === x; g.save(); g.translate(q[0], q[1]); g.rotate(Math.PI / 4); g.fillStyle = on ? '#000' : '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.fillRect(-6, -6, 12, 12); g.strokeRect(-6, -6, 12, 12); g.restore(); dpLab(q, 'DP ' + x.d.id, on); });
-    const u = st.use; if (!u) return;
+    const dpLab = (q, t, on) => { g.font = '900 13px sans-serif'; const tw = g.measureText(t).width; g.fillStyle = on ? (LT ? '#000' : '#d00000') : '#fff'; g.fillRect(q[0] + 8, q[1] - 9, tw + 8, 18); g.strokeStyle = '#000'; g.lineWidth = 1.5; g.strokeRect(q[0] + 8, q[1] - 9, tw + 8, 18); g.fillStyle = on ? '#fff' : '#000'; g.fillText(t, q[0] + 12, q[1] + 5); };
+    const u = st.use; if (!u) { drawDP(); return; }
     const M = meaMap(u.dp.d), sets = u.dp.esc.filter(e => e.side === u.side);
     // 另一侧：细虚线
     u.dp.esc.filter(e => e.side !== u.side).forEach(e => { const f = e.pts.filter(w => w.pos); if (!f.length) return; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.setLineDash([4, 6]); g.beginPath(); [u.dp.pos].concat(f.map(w => w.pos)).forEach((p, i) => { const q = xy(p[0], p[1]); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.stroke(); g.setLineDash([]); });
     const LBL = [];
+    const RED = '#d00000', BLK = '#000', WHT = '#fff', TRI = !LT;   // 三色屏：只用纯黑 / 纯红 / 纯白，不用半透明（三色屏上会变成杂点）
+    const hi = ft => ft >= 10000, top = ft => ft >= 18000;
+    const seg = (a, b, col, w, dash) => { g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]); };
+    const tag = (m, t, bg, fg, bd) => { g.font = '900 14px sans-serif'; const tw = g.measureText(t).width, x = m[0] - tw / 2 - 5, y = m[1] - 21; g.fillStyle = bg; g.fillRect(x, y, tw + 10, 19); if (bd) { g.strokeStyle = bd; g.lineWidth = 2; g.strokeRect(x, y, tw + 10, 19); } g.fillStyle = fg; g.fillText(t, x + 5, y + 15); };
     sets.forEach(e => { const r = path(e, st); if (!r) return; e._nm = r.nm;
       const Q = r.pts.map(p => xy(p[0], p[1])), mins = Q.map((_, k) => k ? Math.max(((r.ids[k - 1] && r.ids[k] && M[r.ids[k - 1] + '|' + r.ids[k]]) || 0), Math.max(r.fls[k - 1] || 0, r.fls[k] || 0) * 100) : 0);
-      // 一万英尺以上的段：粗的深色底带（彩色屏：红）
-      for (let k = 1; k < Q.length; k++) if (mins[k] >= 10000) { g.strokeStyle = LT ? 'rgba(0,0,0,.28)' : mins[k] >= 18000 ? 'rgba(150,0,0,.55)' : 'rgba(220,0,0,.40)'; g.lineWidth = 18; g.beginPath(); g.moveTo(Q[k - 1][0], Q[k - 1][1]); g.lineTo(Q[k][0], Q[k][1]); g.stroke(); }
-      // 白边粗黑线（估算坐标的段用虚线）
+      const est = k => k >= r.lead && r.rest[k - r.lead] && r.rest[k - r.lead].q === 'est';
       g.lineCap = 'round'; g.lineJoin = 'round';
-      [['#fff', 9], ['#000', 4]].forEach(([c, w]) => { g.strokeStyle = c; g.lineWidth = w; for (let k = 1; k < Q.length; k++) { const est = k >= r.lead && r.rest[k - r.lead] && r.rest[k - r.lead].q === 'est'; g.setLineDash(est && c === '#000' ? [10, 6] : []); g.beginPath(); g.moveTo(Q[k - 1][0], Q[k - 1][1]); g.lineTo(Q[k][0], Q[k][1]); g.stroke(); } }); g.setLineDash([]);
-      // 箭头：每段中间一个，指向要飞的方向
-      for (let k = 1; k < Q.length; k++) { const a = Q[k - 1], b = Q[k], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 30) continue; const n = Math.max(1, Math.floor(len / 90));
-        for (let i = 1; i <= n; i++) { const f = i / (n + 1), x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, an = Math.atan2(b[1] - a[1], b[0] - a[0]); g.save(); g.translate(x, y); g.rotate(an); g.fillStyle = '#000'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(9, 0); g.lineTo(-6, -7); g.lineTo(-3, 0); g.lineTo(-6, 7); g.closePath(); g.stroke(); g.fill(); g.restore(); } }
-      // 航点：白方块黑边；已经在身后跳过的点：小空心圆
-      r.rest.forEach(w => { const q = xy(w.pos[0], w.pos[1]); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.fillRect(q[0] - 4, q[1] - 4, 8, 8); g.strokeRect(q[0] - 4, q[1] - 4, 8, 8); g.font = '800 11px sans-serif'; g.fillStyle = '#000'; g.fillText(w.id, q[0] + 6, q[1] + 13); });
-      r.skip.forEach(w => { const q = xy(w.pos[0], w.pos[1]); g.strokeStyle = '#000'; g.lineWidth = 1; g.beginPath(); g.arc(q[0], q[1], 3, 0, 7); g.stroke(); });
-      // 每段最低高度：黑底白字（同一高度、离得近的只写一次）
-      for (let k = 1; k < Q.length; k++) { const ft = mins[k]; if (!ft) continue; const a = Q[k - 1], b = Q[k]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 40) continue; const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        if (LBL.some(l => l.ft === ft && Math.hypot(l.m[0] - m[0], l.m[1] - m[1]) < 70)) continue; LBL.push({ ft, m });
-        const t = '▼' + (ft >= 18000 ? 'FL' + Math.round(ft / 100) : ft); g.font = '900 13px sans-serif'; const tw = g.measureText(t).width; g.fillStyle = '#000'; g.fillRect(m[0] - tw / 2 - 4, m[1] - 18, tw + 8, 17); g.fillStyle = '#fff'; g.fillText(t, m[0] - tw / 2, m[1] - 5); }
-      // 备降场：双圈 + 距离（沿逃逸航路）
-      const z = Q[Q.length - 1]; g.strokeStyle = '#000'; g.fillStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(z[0], z[1], 9, 0, 7); g.fill(); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(z[0], z[1], 14, 0, 7); g.stroke();
-      const t = (e.dest || '') + ' ' + r.nm + 'NM'; g.font = '900 15px sans-serif'; const tw = g.measureText(t).width; g.fillStyle = '#fff'; g.fillRect(z[0] + 16, z[1] - 11, tw + 10, 22); g.strokeStyle = '#000'; g.lineWidth = 2.5; g.strokeRect(z[0] + 16, z[1] - 11, tw + 10, 22); g.fillStyle = '#000'; g.fillText(t, z[0] + 21, z[1] + 5);
+      for (let k = 1; k < Q.length; k++) { const a = Q[k - 1], b = Q[k], ft = mins[k], lead = k < r.lead;
+        if (TRI) {
+          // 三色屏：≥10000 ft 红色粗线（黑边），≥18000 ft 再加两条红色细边线；<10000 ft 黑色粗线（白边）；接入段（飞机 → 第一个点）黑色虚线
+          if (lead) { seg(a, b, WHT, 9); seg(a, b, BLK, 4, [10, 7]); continue; }
+          if (top(ft)) { const an = Math.atan2(b[1] - a[1], b[0] - a[0]), ox = -Math.sin(an) * 9, oy = Math.cos(an) * 9; [1, -1].forEach(sg => { seg([a[0] + ox * sg, a[1] + oy * sg], [b[0] + ox * sg, b[1] + oy * sg], RED, 2.5); }); }
+          if (hi(ft)) { seg(a, b, BLK, 10); seg(a, b, RED, 6, est(k) ? [12, 6] : null); }
+          else { seg(a, b, WHT, 10); seg(a, b, BLK, 5, est(k) ? [12, 6] : null); }
+        } else {
+          // 黑白屏：一万英尺以上加深灰底带；白边粗黑线
+          if (hi(ft) && !lead) seg(a, b, 'rgba(0,0,0,.28)', 18);
+          seg(a, b, WHT, 9); seg(a, b, BLK, 4, lead || est(k) ? [10, 6] : null);
+        } }
+      // 箭头：飞的方向（白底黑边，三色屏和黑白屏都清楚）
+      for (let k = 1; k < Q.length; k++) { const a = Q[k - 1], b = Q[k], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 34) continue; const n = Math.max(1, Math.floor(len / 100));
+        for (let i = 1; i <= n; i++) { const f = i / (n + 1), an = Math.atan2(b[1] - a[1], b[0] - a[0]); g.save(); g.translate(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f); g.rotate(an); g.fillStyle = WHT; g.strokeStyle = BLK; g.lineWidth = 2; g.beginPath(); g.moveTo(10, 0); g.lineTo(-7, -8); g.lineTo(-3, 0); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke(); g.restore(); } }
+      // 航点：白方块黑边 + 名字；跳过的（已在身后）小空心圆
+      r.rest.forEach((w, i) => { if (i === r.rest.length - 1 && w.id === e.dest) return; const q = xy(w.pos[0], w.pos[1]); g.fillStyle = WHT; g.strokeStyle = BLK; g.lineWidth = 2; g.fillRect(q[0] - 5, q[1] - 5, 10, 10); g.strokeRect(q[0] - 5, q[1] - 5, 10, 10);
+        g.font = '800 12px sans-serif'; const tw = g.measureText(w.id).width; g.fillStyle = WHT; g.fillRect(q[0] + 7, q[1] + 3, tw + 4, 14); g.fillStyle = BLK; g.fillText(w.id, q[0] + 9, q[1] + 14); });
+      r.skip.forEach(w => { const q = xy(w.pos[0], w.pos[1]); g.strokeStyle = BLK; g.lineWidth = 1.5; g.beginPath(); g.arc(q[0], q[1], 4, 0, 7); g.stroke(); });
+      // 每段最低高度：≥10000 红底白字，更低黑底白字（同一高度、离得近的只写一次）
+      for (let k = Math.max(1, r.lead); k < Q.length; k++) { const ft = mins[k]; if (!ft) continue; const a = Q[k - 1], b = Q[k]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 44) continue; const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 8];
+        if (LBL.some(l => l.ft === ft && Math.hypot(l.m[0] - m[0], l.m[1] - m[1]) < 80)) continue; LBL.push({ ft, m });
+        tag(m, '▼' + (ft >= 18000 ? 'FL' + Math.round(ft / 100) : ft.toLocaleString('en-US')), TRI && hi(ft) ? RED : BLK, WHT, TRI ? BLK : null); }
+      // 备降场：红色双圈（黑白屏黑色）+ 白底红框的「ICAO 距离」
+      const z = Q[Q.length - 1], C = TRI ? RED : BLK; g.fillStyle = WHT; g.strokeStyle = C; g.lineWidth = 4; g.beginPath(); g.arc(z[0], z[1], 9, 0, 7); g.fill(); g.stroke(); g.lineWidth = 2.5; g.beginPath(); g.arc(z[0], z[1], 15, 0, 7); g.stroke(); g.fillStyle = C; g.beginPath(); g.arc(z[0], z[1], 3.5, 0, 7); g.fill();
+      g.font = '900 16px sans-serif'; const t1 = e.dest || '', t2 = ' ' + r.nm + ' NM', w1 = g.measureText(t1).width, w2 = g.measureText(t2).width, bx = z[0] + 18, by = z[1] - 12;
+      g.fillStyle = WHT; g.fillRect(bx, by, w1 + w2 + 12, 24); g.strokeStyle = C; g.lineWidth = 3; g.strokeRect(bx, by, w1 + w2 + 12, 24); g.fillStyle = BLK; g.fillText(t1, bx + 6, by + 18); g.fillStyle = C; g.fillText(t2, bx + 6 + w1, by + 18);
     });
+    drawDP();
   }
 
   // ---------- 卡片（地图左下，白底黑框，字大） ----------
   function card(cv, show) {
     let el = $('dardp'); if (!el) { el = document.createElement('div'); el.id = 'dardp'; cv.parentNode.appendChild(el); el.onclick = ev => { ev.stopPropagation(); open = !open; card(cv, true); }; }
     const st = ST; if (!show || !st || (!st.use && !(st.nx && st.nx.dist - st.x <= 400))) { el.style.display = 'none'; return; }
-    el.style.display = 'block'; el.style.left = (cv.offsetLeft + 8) + 'px'; el.style.top = (cv.offsetTop + 78) + 'px';   // 地图左上（管制区名字下面），不和下面的警告卡片挤
+    el.className = EINK ? '' : 'tri'; el.style.display = 'block'; el.style.left = (cv.offsetLeft + 8) + 'px'; el.style.top = (cv.offsetTop + 78) + 'px';   // 地图左上（管制区名字下面），不和下面的警告卡片挤
     let h = '';
     if (!st.use) { h = '<b>⛰ DARD</b> ' + XS('下一个决策点 ', 'Next DP ') + '<b>' + esc(st.nx.d.id) + '</b> ' + Math.round(st.nx.dist - st.x) + ' NM'; }
     else { const u = st.use, sets = u.dp.esc.filter(e => e.side === u.side);
       h = '<div class="dh ' + u.side + '">⛰ ' + (u.side === 'back' ? XS('掉头', 'TURN BACK') + ' · ' + XS('未过 ', 'before ') : XS('继续', 'CONTINUE') + ' · ' + XS('已过 ', 'past ')) + 'DP ' + esc(u.dp.d.id) + '</div>';
       const tw = (st.nx && st.nx.turn) || (st.last && st.last.turn); if (tw && st.x >= tw.a && st.x <= tw.b) h += '<div class="dw">⚠ ' + XS('180° 掉头向航迹西侧', '180° turn WEST of track') + '</div>';
       h += sets.map(e => '<div class="de"><b>' + esc(e.code.replace(/\s+/g, '')) + '</b> → ' + esc(e.dest || e.name) + (e._nm != null ? ' <b>' + e._nm + ' NM</b>' : '') + (open ? '<div class="ds">' + e.seq.map(w => esc(w.id) + (w.fl ? ' ≥' + w.fl : '')).join(' › ') + '</div>' : '') + '</div>').join('') || '<div>' + XS('没录入，看图', 'Not stored — see chart') + '</div>';
+      h += '<div class="dk"><i class="r"></i>≥10000ft <i class="b"></i>' + XS('更低', 'lower') + ' <i class="d"></i>' + XS('接入', 'join') + '</div>';
       h += '<div class="df">' + (open ? XS('距离 = 沿逃逸航路 · 以图表和 FMS 为准', 'NM along escape route · chart & FMS govern') : XS('点开看航点和高度', 'tap for fixes & levels')) + '</div>'; }
     if (el.innerHTML !== h) el.innerHTML = h;
   }

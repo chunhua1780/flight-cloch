@@ -290,6 +290,8 @@ html.cbold #menu{border-color:var(--navy)}html.cbold #menu .btn{border-color:var
 html.eink .rf .ch.r,html.eink .rf .ch.b{background:#000;border-color:#000}html.eink .rf .ch.a{background:#fff;border:3px solid #000}html.eink .rf .kr,html.eink .rf .ka,html.eink .rf .kg{color:#000}
 #dardp{position:absolute;z-index:30;max-width:min(330px,70%);background:#fff;color:#000;border:3px solid #000;border-radius:8px;padding:5px 8px;font:700 15px/1.3 sans-serif;box-shadow:3px 3px 0 #000}
 #dardp .dh{font-size:17px;font-weight:900;margin:-5px -8px 4px;padding:4px 8px;border-bottom:2px solid #000}#dardp .dh.back{background:#000;color:#fff}
+#dardp.tri{border-color:#d00000;box-shadow:3px 3px 0 #000}#dardp.tri .dh.back{background:#d00000;color:#fff}#dardp.tri .dh.fwd{background:#000;color:#fff}#dardp.tri .de b:last-child{color:#d00000}#dardp.tri .dw{border-color:#d00000;color:#d00000}
+#dardp .dk{font-size:12px;font-weight:700;margin-top:3px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}#dardp .dk i{display:inline-block;width:20px;height:6px;border:1px solid #000}#dardp .dk i.r{background:#d00000}#dardp .dk i.b{background:#000}#dardp .dk i.d{height:0;border:0;border-top:3px dashed #000}
 #dardp .dw{font-weight:900;border:2px solid #000;padding:2px 5px;margin:3px 0}#dardp .de{margin:2px 0}#dardp .ds{font-size:13px;font-weight:600;margin:1px 0 4px 8px}#dardp .df{font-size:11.5px;font-weight:600;margin-top:3px}
 </style>
 </head>
@@ -430,7 +432,7 @@ const MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SE
 let busy = false, BAD = [];
 // 版本：网页版本（自动更新）+ App 版本
 const VER = () => { let w = '', a = ''; try { w = window.AndroidPanel && AndroidPanel.webVer ? AndroidPanel.webVer() : ''; a = window.AndroidPanel && AndroidPanel.version ? AndroidPanel.version() : ''; } catch (e) {} return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : ''); };
-const PAGEV = '202612051400';
+const PAGEV = '202612051600';
 async function update(quiet) {
   if (busy) return; if (!navigator.onLine) { MSG = '📵 ' + X('离线', 'Offline'); draw(); return; }
   if (!ls('key') && !GH().tok) { openSet(); return; }
