@@ -92,3 +92,4 @@ Owner: Emirates B777 pilot. Replies in Chinese, plain language. All times UTC. E
 - 发码在 Code.gs `?action=paid&order=<id>`：回头 GET crewdeck.app/api/order/<id>?chk=1（只读）确认已付，写 lic/licences.json（新码 365 天；已有码 = 同一个码续一年，去掉 trial），按订单号只处理一次（Script Property paid_<id>），发邮件给买家 + 通知 TRIAL_NOTIFY。
 - Worker 密钥：ZIINA_HOOK_SECRET（随机，已设）、ZIINA_TOKEN（用户在 Cloudflare 面板填，没有时 /api/buy 返回「还没开通」）；普通变量 ZIINA_TEST = '1' 时建测试付款（测试卡不扣钱），正式开卖改成 '0'（meta.json）。
 - 价格在 pay.js：PRICE = 10000（fils）= 100 AED，DAYS = 365。
+- 2026-12-06 正式开卖：测试付款（员工号 467988，测试卡）全流程通过（付款 → 通知 → 核实 → 后台发码 → 邮件）。ZIINA_TEST 改 '0'，首页「Buy a code」→ /buy.html（中英文，按手机语言）。Worker 定时任务每 5 分钟重试「已付款没拿到码」的订单。后台 2026-12-06b：永久码（没有 exp）续费不加到期日。
