@@ -134,6 +134,13 @@
     while (j < fx.length - 1 && gc(p.pos, fx[j + 1].pos) < gc(fx[j].pos, fx[j + 1].pos) - 2) j++;
     return j;
   }
+  // 从飞机现在的位置，沿要飞的逃逸航路到备降场的实际距离（不是直线）：飞机 → 接入点（沿航路或直飞）→ 逃逸航路各点 → 机场
+  function pathNm(e) {
+    const p = S.cur; if (!p || !p.pos) return null; const fx = e.pts.filter(w => w.pos); if (!fx.length) return null;
+    const j = joinIdx(fx), rest = fx.slice(j), pts = leadIn(rest[0]).concat(rest.map(w => w.pos));
+    const ap = e.dest && typeof apPos === 'function' ? apPos(e.dest) : null; if (ap && gc(ap, pts[pts.length - 1]) > 3) pts.push(ap);
+    let d = 0; for (let k = 1; k < pts.length; k++) d += gc(pts[k - 1], pts[k]); return Math.round(d);
+  }
   function leadIn(f) {
     const p = S.cur; if (!p || !p.pos || !f) return [];
     if (f.dist == null) return [p.pos];
@@ -200,10 +207,11 @@
         if (hot) minLabels(pts, mins, info);
         L.polyline(pts, { color: e.col, weight: hot ? 3 : 2, opacity: hot ? .95 : .45, dashArray: hot ? '12 10' : '4 6', interactive: false, className: hot ? 'dflow' : '' }).addTo(LY);
         if (hot) GH.push({ seg: pts, fls, mins, col: e.col, code: e.code, n: fx2.length, lead: lead.length });
+        const dNm = hot ? pathNm(e) : null;   // 沿逃逸航路的实际距离
         fx2.forEach((w, k) => {
           const last = k === fx2.length - 1;
           L.circleMarker(w.pos, { radius: last ? 7 : 4, color: '#fff', weight: 1.5, fillColor: last ? e.col : TC(w.fl), fillOpacity: hot ? 1 : .6, interactive: false }).addTo(LY)
-            .bindTooltip(esc(w.id) + (w.fl ? ' <b style="color:' + TC(w.fl) + '">' + w.fl + '</b>' : '') + (w.q === 'est' ? '≈' : ''), { permanent: hot || last, direction: 'right', className: 'wp dwp', offset: [6, 0] });
+            .bindTooltip(esc(w.id) + (w.fl ? ' <b style="color:' + TC(w.fl) + '">' + w.fl + '</b>' : '') + (w.q === 'est' ? '≈' : '') + (hot && last && dNm != null ? ' <b>' + dNm + ' NM</b>' : ''), { permanent: hot || last, direction: 'right', className: 'wp dwp', offset: [6, 0] });
         });
       });
     }));
@@ -236,8 +244,8 @@
   // ---------- 卡片 ----------
   const nmTo = (d, x) => Math.round(d.dist - x);
   const minTo = d => { const p = S.cur; return p && p.gs > 100 ? Math.round((d.dist - p.dist) / p.gs * 60) : null; };
-  function escRow(e, big) {
-    return '<div class="desc' + (big ? ' big' : '') + '" style="border-left-color:' + e.col + '"><div class="dcode">' + esc(e.code) + ' <span class="ddest">→ ' + esc(e.name) + '</span></div>' +
+  function escRow(e, big, nm) {
+    return '<div class="desc' + (big ? ' big' : '') + '" style="border-left-color:' + e.col + '"><div class="dcode">' + esc(e.code) + ' <span class="ddest">→ ' + esc(e.name) + '</span>' + (nm != null ? ' <b class="dnm">' + nm + ' NM</b>' : '') + '</div>' +
       (big ? '<div class="dseq">' + e.seq.map(w => '<span>' + esc(w.id) + (w.fl ? '<i style="color:' + flc(w.fl) + '"> ≥FL' + w.fl + '</i>' : '') + '</span>').join('<b>›</b>') + '</div>' : '') + '</div>';
   }
   function card(st) {
@@ -266,7 +274,7 @@
       if (u) {
         const now = u.dp.esc.filter(e => e.side === u.side), other = u.dp.esc.filter(e => e.side !== u.side);
         h += '<div class="dnow ' + u.side + '">' + (u.side === 'back' ? th('现在发生飘降 / 释压 → <b>掉头</b>（还没过 ' + esc(u.dp.d.id) + '）', 'Event now → <b>TURN BACK</b> (before ' + esc(u.dp.d.id) + ')') : th('现在发生飘降 / 释压 → <b>继续向前</b>（已过 ' + esc(u.dp.d.id) + '）', 'Event now → <b>CONTINUE</b> (past ' + esc(u.dp.d.id) + ')')) + '</div>';
-        h += now.map(e => escRow(e, full)).join('') || '<div class="dsub">' + th('这一侧没有录入的逃逸航路，看图', 'No escape route stored for this side — see chart') + '</div>';
+        h += now.map(e => escRow(e, full, pathNm(e))).join('') || '<div class="dsub">' + th('这一侧没有录入的逃逸航路，看图', 'No escape route stored for this side — see chart') + '</div>';
         if (full) { if (other.length) h += '<div class="dsub" style="margin-top:6px">' + (u.side === 'back' ? th('过了 ' + esc(u.dp.d.id) + ' 以后改用：', 'After ' + esc(u.dp.d.id) + ':') : th('另一侧：', 'Other side:')) + '</div>' + other.map(e => escRow(e, false)).join(''); }
         if (full) { if (st.alt) { const a = st.alt, s2 = a.dp.esc.filter(e => e.side === a.side); if (s2.length) h += '<div class="dsub" style="margin-top:6px">' + (a.side === 'back' ? th('离 ' + esc(a.dp.d.id) + ' 更近时（还没过它）：', 'Nearer ' + esc(a.dp.d.id) + ' (before it):') : th('刚过的 ' + esc(a.dp.d.id) + '：', 'Just past ' + esc(a.dp.d.id) + ':')) + '</div>' + s2.map(e => escRow(e, false)).join(''); } }
         if (full) { const dd = u.dp.d.dist, ks = Object.keys(dd); if (ks.length) h += '<div class="dsub">' + th('从 ', 'From ') + esc(u.dp.d.id) + '：' + ks.map(k => esc(k.replace(/_/g, ' ')) + ' ' + dd[k] + (typeof dd[k] === 'number' ? '' : '')).join(' · ') + ' NM</div>'; }

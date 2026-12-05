@@ -288,6 +288,9 @@ html.cbold #menu{border-color:var(--navy)}html.cbold #menu .btn{border-color:var
 .rf .kr{color:#c00000;font-weight:800}.rf .ka{color:#a35a00;font-weight:800}.rf .kg{color:#0a7a32;font-weight:800}.rf .blank{display:inline-block;min-width:3em;border-bottom:2px solid #999}.rf .sm,.rf .sm2{font-size:15px}
 .rf .ap2{font-size:18px;font-weight:800}
 html.eink .rf .ch.r,html.eink .rf .ch.b{background:#000;border-color:#000}html.eink .rf .ch.a{background:#fff;border:3px solid #000}html.eink .rf .kr,html.eink .rf .ka,html.eink .rf .kg{color:#000}
+#dardp{position:absolute;z-index:30;max-width:min(330px,70%);background:#fff;color:#000;border:3px solid #000;border-radius:8px;padding:5px 8px;font:700 15px/1.3 sans-serif;box-shadow:3px 3px 0 #000}
+#dardp .dh{font-size:17px;font-weight:900;margin:-5px -8px 4px;padding:4px 8px;border-bottom:2px solid #000}#dardp .dh.back{background:#000;color:#fff}
+#dardp .dw{font-weight:900;border:2px solid #000;padding:2px 5px;margin:3px 0}#dardp .de{margin:2px 0}#dardp .ds{font-size:13px;font-weight:600;margin:1px 0 4px 8px}#dardp .df{font-size:11.5px;font-weight:600;margin-top:3px}
 </style>
 </head>
 <body>
@@ -316,6 +319,7 @@ html.eink .rf .ch.r,html.eink .rf .ch.b{background:#000;border-color:#000}html.e
 <script src="ofp.js"></script>
 <script src="wx.js"></script>
 <script src="intel.js"></script>
+<script src="dard.js"></script>
 <script src="sigwx.js"></script>
 <script src="lbstats.js"></script>
 <script src="gdrive.js"></script>
@@ -426,7 +430,7 @@ const MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SE
 let busy = false, BAD = [];
 // 版本：网页版本（自动更新）+ App 版本
 const VER = () => { let w = '', a = ''; try { w = window.AndroidPanel && AndroidPanel.webVer ? AndroidPanel.webVer() : ''; a = window.AndroidPanel && AndroidPanel.version ? AndroidPanel.version() : ''; } catch (e) {} return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : ''); };
-const PAGEV = '202612051200';
+const PAGEV = '202612051400';
 async function update(quiet) {
   if (busy) return; if (!navigator.onLine) { MSG = '📵 ' + X('离线', 'Offline'); draw(); return; }
   if (!ls('key') && !GH().tok) { openSet(); return; }
@@ -443,6 +447,7 @@ async function update(quiet) {
     try { await stFlush(); } catch (e) {}   // 先把没网时改的东西传上去
     let got = 0; try { got += await cloudSync(now); } catch (e) {}
     try { await fiSync(); } catch (e) {}
+    try { if (window.DARDP) DARDP.sync(); } catch (e) {}
     try { if (Date.now() - +(ls('ekt') || 0) > 6 * HOUR) { const r = await ghRaw('ofpdata/ZZEKTABLE.sb.html'); if (r) { const t = await r.text(), j = JSON.parse(t); if (j && j.ap) { EKT = j; ls('ek', t); APC.k = ''; } } ls('ekt', String(Date.now())); } } catch (e) {}   // 公司机场授权表（iPad 导入后自动传上来）
     for (const l of LEGS.filter(l => l.std > now - 2 * HOUR && l.std < now + 48 * HOUR && !ls('pkgai.' + String(l.k).replace(/[^\w.-]/g, '')))) { try { const c = await withTimeout(postK({ action: 'pkgaiget', k: String(l.k).replace(/[^\w.-]/g, '') }), 30000); if (c && c.ok && c.d && c.d.secs) ls('pkgai.' + String(l.k).replace(/[^\w.-]/g, ''), JSON.stringify(c.d)); } catch (e) {} }   // 简报包的 AI 版：先存到手机，离线也能看
     try { await wacSync(); } catch (e) {}
@@ -717,6 +722,8 @@ function drawMap(L, el, ph, S, hot) {
   { let r = $('nxring'); if (!r) { r = document.createElement('div'); r.id = 'nxring'; cv.parentNode.appendChild(r); }
     if (nxq && nxq[0] > -20 && nxq[0] < W + 20 && nxq[1] > -20 && nxq[1] < H + 20) { if (r.dataset.w !== (nxt && nxt[0])) { r.dataset.w = nxt && nxt[0]; r.style.animation = 'none'; void r.offsetWidth; r.style.animation = ''; }   // 换了下一个点：再闪 10 秒，之后不闪（墨水屏省电）
     r.style.left = (cv.offsetLeft + nxq[0]) + 'px'; r.style.top = (cv.offsetTop + nxq[1]) + 'px'; r.style.display = 'block'; } else r.style.display = 'none'; }
+  // 喜马拉雅飘降 / 释压逃逸航路（墨水屏：黑白高对比，不用动画）
+  try { if (window.DARDP) { if (ph === 1) DARDP.draw(g, xy, L, P, LT); DARDP.card(cv, ph === 1); } } catch (e) {}
   // 飞机
   const ac = xy(P[0], P[1]); let hdg = 0;
   if (S && S.src === 'GPS' && GPS.fix && GPS.fix.trk >= 0 && GPS.fix.gs > 50) hdg = GPS.fix.trk * Math.PI / 180 + rot;
