@@ -86,15 +86,27 @@
       return L.filter(x => Date.now() - tOf(x.name) <= 10 * 864e5).map(x => { const nm = x.name.replace(/^\d{8}-?\d{4,6}[-_ ]*/, ''); return { id: 'gh:' + x.path, name: !nm || /^\.\w+$/.test(nm) ? x.name : nm, subject: '📲 ' + T('从 Lido 分享上传', 'Shared from Lido'), t: tOf(x.name), size: x.size, up: true }; });
     } catch (e) { return null; }
   }
-  // 邮箱（Google / GitHub 转存）+ 快捷指令上传，合在一起
+  // CrewDeck 专属邮箱（ofp-xxxxxxxx@crewdeck.app）：谷歌登录就能用，不用后台、不用口令
+  let INBOX = ls('inbox') || '';
+  async function listInbox() {
+    if (!window.GD || !GD.on || !GD.user()) return null;
+    try { const t = await GD.ensure(); if (!t) return null;
+      const r = await withTimeout(fetch('https://crewdeck.app/api/inbox', { headers: { Authorization: 'Bearer ' + t }, cache: 'no-store' }), 15000); const j = await r.json(); if (!j.ok) return null;
+      if (j.addr && j.addr !== INBOX) { INBOX = j.addr; ls('inbox', INBOX); }
+      return (j.files || []).map(f => ({ id: 'cd:' + f.id, name: f.name, subject: '📮 ' + (f.subject || ''), t: f.t, size: f.size })); } catch (e) { return null; }
+  }
+  // 邮箱（Google / GitHub 转存）+ 快捷指令上传 + CrewDeck 专属邮箱，合在一起
   async function listMail(days) {
-    const [j, up] = await Promise.all([listMail0(days), listUploads()]);
-    if (!j.ok && !(up && up.length)) return j;
-    const out = j.ok ? j : { ok: true, files: [], legs: [], src: 'github' };
-    out.files = (up || []).concat(out.files || []).sort((a, b) => b.t - a.t);
+    const [j0, up, ib] = await Promise.all([ls('key') || GH().tok ? listMail0(days) : Promise.resolve({ ok: false, nokey: true }), listUploads(), listInbox()]);
+    const j = j0;
+    if (!j.ok && !(up && up.length) && !ib) return j;
+    const out = j.ok ? j : { ok: true, files: [], legs: [], src: ib ? 'inbox' : 'github' };
+    out.files = (ib || []).concat(up || [], out.files || []).sort((a, b) => b.t - a.t);
     return out;
   }
   async function getFile(id) {
+    if (/^cd:/.test(id)) { const t = await GD.ensure(); const r = await fetch('https://crewdeck.app/api/inbox/f/' + id.slice(3), { headers: { Authorization: 'Bearer ' + t } });
+      if (!r.ok) throw new Error(T('下载失败', 'Download failed') + ' ' + r.status); return new Uint8Array(await r.arrayBuffer()); }
     if (/^gh:/.test(id)) { const g = GH(); const r = await fetch('https://api.github.com/repos/' + g.repo + '/contents/' + id.slice(3), { headers: { Authorization: 'Bearer ' + g.tok, Accept: 'application/vnd.github.raw+json' } });
       if (!r.ok) throw new Error('GitHub ' + r.status); return new Uint8Array(await r.arrayBuffer()); }
     const a = await postK({ action: 'ofpget', id }); if (!a.ok || !a.b64) throw new Error(a.error || T('下载失败', 'Download failed'));
@@ -131,11 +143,14 @@
       return '<div class="mp-i" data-id="' + esc(f.id) + '" data-n="' + esc(f.name) + '"><div class="mp-t">' + (m ? '<b>EK' + m[1] + '</b> ' + m[2].slice(0, 5).toUpperCase() + ' · ' + m[3] + '→' + m[4] : '<b>' + esc(f.name) + '</b>') +
         (f.roster ? ' <span class="mp-b g">' + T('排班上有', 'on roster') + '</span>' : '') + ' <span class="mp-b m">' + T('邮箱里，点一下下载', 'in mail — tap to download') + '</span></div>' +
         '<div class="mp-s">' + esc(f.subject || '') + ' · ' + T('收到', 'received') + ' ' + when(f.t) + ' · ' + (f.size / 1e6).toFixed(1) + ' MB</div></div>'; }).join('');
-    const keyForm = !ls('key') ? '<div class="mp-k"><b>🔑 ' + T('这台设备还没填口令', 'This device has no password yet') + '</b><div class="ldim">' + T('从桌面图标打开的 Flight Assist 和 Safari 里的是分开存的，要在这里再填一次（只要一次）。', 'The home-screen app keeps its own storage — enter it once here.') + '</div>' +
+    const gIn = window.GD && GD.on && GD.user();
+    const addrBox = gIn ? '<div class="mp-k" style="border-color:#2f8f5b"><b>📮 ' + T('你的 OFP 专属邮箱', 'Your OFP inbox') + '</b> <span class="ldim">' + T('在 Lido 里把 OFP 发到这个地址（或者在 Gmail 里设自动转发），几秒后就出现在下面', 'Send OFPs from Lido to this address (or auto-forward from Gmail); they appear below within seconds') + '</span>' +
+      '<div class="row" style="margin-top:6px"><input readonly value="' + esc(INBOX || T('点「收邮件」获取地址', 'tap “Check mail” to get it')) + '" style="flex:1;font:600 15px ui-monospace,Menlo,monospace" onclick="this.select()"><button class="btn sm pri" onclick="OFL.copyAddr()">' + T('复制', 'Copy') + '</button></div></div>' : '';
+    const keyForm = gIn ? addrBox : !ls('key') ? '<div class="mp-k"><b>🔑 ' + T('这台设备还没填口令', 'This device has no password yet') + '</b><div class="ldim">' + T('从桌面图标打开的 Flight Assist 和 Safari 里的是分开存的，要在这里再填一次（只要一次）。', 'The home-screen app keeps its own storage — enter it once here.') + '</div>' +
       (window.GD && GD.on ? '<div class="row" style="margin:6px 0"><button class="btn sm pri" onclick="OFL.gsign()">G ' + T('用 Google 登录（自动连上，不用输口令）', 'Sign in with Google (connects automatically)') + '</button></div>' + (window.S && S.ownErr ? '<div class="ldim t-amber">' + T('这个谷歌账号（' + S.ownErr + '）不是后台的账号，请换收 OFP 邮件的那个账号，或者在下面输口令。', 'This Google account (' + S.ownErr + ') is not the backend account — use the account that receives the OFP mail, or enter the password below.') + '</div>' : '') + '<div class="ldim">' + T('或者输口令：', 'Or enter the password:') + '</div>' : '') +
       '<div class="row"><input id="mp-key" type="password" placeholder="' + T('口令', 'Password') + '" autocomplete="off"><button class="btn sm pri" onclick="OFL.saveKeys()">' + T('保存并收邮件', 'Save & check mail') + '</button></div></div>' : '';
     box.innerHTML = keyForm + '<div class="mp-h">✈️ ' + (ALL ? T('全部 OFP（不限日期）', 'All OFPs (any date)') : T('最近 6 天的 OFP', 'OFPs — last 6 days')) + '<button class="btn sm' + (ALL ? ' pri' : '') + '" style="margin-left:auto" onclick="OFL.allDays()">📅 ' + (ALL ? T('只看最近 6 天', 'Last 6 days') : T('全部日期', 'All dates')) + '</button><button class="btn sm" style="margin-left:6px" onclick="OFL.pick()">📧 ' + T('收邮件', 'Check mail') + '</button><span class="mp-x" onclick="OFL.pickClose()">✕</span></div>' +
-      (rowsLib + rowsMail || '<div class="mp-e">' + T('还没有 OFP。在 Lido 里把 OFP 发到你的邮箱，再点「收邮件」。', 'No OFP yet. Email the OFP from Lido, then tap “Check mail”.') + '</div>') +
+      (rowsLib + rowsMail || '<div class="mp-e">' + (gIn ? T('还没有 OFP。在 Lido 里把 OFP 发到上面的专属邮箱，再点「收邮件」。', 'No OFP yet. Send it from Lido to the inbox above, then tap “Check mail”.') : T('还没有 OFP。在 Lido 里把 OFP 发到你的邮箱，再点「收邮件」。', 'No OFP yet. Email the OFP from Lido, then tap “Check mail”.')) + '</div>') +
       (MLmsg ? '<div class="mp-m">' + MLmsg + '</div>' : '');
     box.querySelectorAll('.mp-i.lib').forEach(el => el.onclick = () => activate(el.dataset.k));
     box.querySelectorAll('.mp-i:not(.lib)').forEach(el => el.onclick = async () => {
@@ -153,7 +168,7 @@
   let mailBusy = false, mailMsg = '';
   async function mail(quiet) {
     if (mailBusy) return;
-    if (!navigator.onLine || (!ls('key') && !ls('ghtok'))) { mailMsg = !navigator.onLine ? T('离线', 'offline') : T('没填口令', 'no key'); menuRefresh(); if (!quiet) toast(mailMsg); return; }
+    if (!navigator.onLine || (!ls('key') && !ls('ghtok') && !(window.GD && GD.on && GD.user()))) { mailMsg = !navigator.onLine ? T('离线', 'offline') : T('没填口令', 'no key'); menuRefresh(); if (!quiet) toast(mailMsg); return; }
     mailBusy = true; let got = 0, upK = null, upT = 0;
     try {
       const j = await listMail(6);
@@ -197,7 +212,7 @@
   }
   async function remove(k) { if (!confirm(T('从这台 iPad 删除这份 OFP？', 'Remove this OFP from this iPad?'))) return; await del(k); if (ls('ofpk') === k) ls('ofpk', ''); menu(true); }
 
-  window.OFL = { gsign() { const go = () => (typeof acctSync === 'function' ? acctSync() : Promise.resolve()).then(() => setTimeout(pick, 800));
+  window.OFL = { copyAddr() { if (!INBOX) return; try { navigator.clipboard.writeText(INBOX).then(() => toast('✅ ' + T('已复制 ', 'Copied ') + INBOX, 2500)); } catch (e) { prompt('', INBOX); } }, gsign() { const go = () => (typeof acctSync === 'function' ? acctSync() : Promise.resolve()).then(() => setTimeout(pick, 800));
       if (GD.user() && !GD.need()) return go(); GD.signIn().then(() => { try { gBtn(); } catch (e) {} go(); }, e => alert(e.message)); }, allDays() { ALL = !ALL; ML = []; pick(); }, saveKeys() { const k = (document.getElementById('mp-key') || {}).value, g = (document.getElementById('mp-gh') || {}).value; if (k && k.trim()) ls('key', k.trim()); if (g && g.trim()) ls('ghtok', g.trim()); if (typeof $ === 'function' && $('s-key')) $('s-key').value = ls('key') || ''; pick(); }, save, activate, auto, mail, menu, remove, all, keyOf, remember, snap, get, pick, pickClose: () => { const b = document.getElementById('mailpick'); if (b) b.classList.remove('open'); } };
   window.OFL.entries = async () => newest(await all());   // 每个航班只给最新的一份（机组简报找回程等）
   window.OFL.newest = newest;   // 机组简报卡片：找同一天的回程
