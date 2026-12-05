@@ -548,6 +548,17 @@ html.pro #b-iv{display:none!important}
 .sum .t{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .sum .sinfo{font-size:12.5px;font-weight:500;color:var(--dim)}
 .sum .chips{margin-top:6px}
+
+/* 机场简明版 */
+#sheet-in .sfull{display:none}#sheet-in.full .sfull{display:block}#sheet-in.full .sbrief{display:none}
+.sbrief .bh{font-size:20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sbrief .bid{font-size:24px}
+.sbrief .bdim{color:var(--dim);font-size:13px;font-weight:400}
+.sbrief .brow{display:flex;gap:10px;margin-top:10px;font-size:15px;line-height:1.45}
+.sbrief .bk{flex:none;width:40px;color:var(--dim);font-size:12px;padding-top:3px}
+.sbrief .braw{display:none;margin:6px 0 0 50px;font:12px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;color:var(--dim);background:var(--input);border-radius:8px;padding:6px 8px}
+.sbrief .braw.on{display:block}
+.sbrief .braw-b{font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--dim);cursor:pointer;margin-left:4px;white-space:nowrap}
+.sbrief .bmore{margin-top:14px;width:100%}
 </style>
 </head>
 <body>
@@ -1408,18 +1419,17 @@ function card(c, t, d, mins, cur) {
   const dotc = { green: 'g', amber: 'a', red: 'r', none: 'x' }[a.rate];
   const cat = c.ek ? catAt(c.ek, t) : null;
   const tags = (c.ek && c.ek.a ? '<span class="tag">' + th(c.ek.a + ' 类', 'Cat ' + c.ek.a) + '</span>' : '') + (c.roles || []).map(roleTag).join('');
-  const hs = ekHints(c.ek, t).filter(h => h.lv !== 'info' || /Fuel and Go|地面服务|停机位/.test(h.zh)).slice(0, 3);
+  const hs = ekHints(c.ek, t).filter(h => h.lv !== 'info').slice(0, 2);
   const pk = a.rw && a.rw.pick;
-  const rw = pk ? '<b>' + (a.rw.atis ? esc(a.rw.atis) + ' · ' + th('在用跑道', 'RWY in use') : a.rw.obs ? '🛰 ' + th('实际在用跑道', 'RWY in use (observed)') : th('预计跑道', 'Expected RWY')) + ' ' + esc(pk.id) + '</b>' + (pk.head == null ? ' ' + th('（没有风的资料）', '(no wind data)') : (a.rw.calm ? ' ' + th('（风小）', '(light wind)') : '') + ' · ' + th('逆风', 'head') + ' ' + pk.head + ' / ' + th('侧风', 'cross') + ' ' + pk.cross + (pk.tail ? ' / <span class="t-amber">' + th('顺风', 'tail') + ' ' + pk.tail + '</span>' : '')) + (a.rw.allLimited ? ' <span class="t-red">' + th('所有跑道都有限制', 'all runways restricted') + '</span>' : '') : '';
-  const nt = a.notes.filter(n => n.lv !== 'info').slice(0, 3).map(n => '<span class="t-' + n.lv + '">● ' + th(esc(n.zh), esc(n.en || n.zh)) + '</span>').join('<br>');
+  const rw = pk ? '<b>' + (a.rw.atis ? 'ATIS ' : a.rw.obs ? '🛰 ' : '') + th('跑道', 'RWY') + ' ' + esc(pk.id) + '</b>' + (pk.head == null ? '' : ' · ' + th('逆风', 'head') + ' ' + pk.head + ' / ' + th('侧风', 'cross') + ' ' + pk.cross + (pk.tail ? ' / <span class="t-amber">' + th('顺风', 'tail') + ' ' + pk.tail + '</span>' : '')) + (a.rw.allLimited ? ' <span class="t-red">' + th('所有跑道都有限制', 'all runways restricted') + '</span>' : '') : '';
+  const nt = a.notes.filter(n => n.lv !== 'info').slice(0, 3).map(n => '<span class="t-' + n.lv + '">● ' + th(esc(n.zh), esc(n.en || n.zh)) + '</span>').join('　');
   return '<div class="ap' + (cur ? ' cur' : '') + '" onclick="openSheet(\'' + c.icao + '\')" style="border-left:5px solid ' + (CATC[cat] || '#22304a') + '"><div class="h">' + catTag(cat) + '<span class="dot ' + dotc + '"></span><span class="id">' + c.icao + '</span>' +
     '<span class="nm">' + esc(c.iata || '') + ' ' + esc((c.db && c.db[2]) || c.name || '') + tags + '</span>' +
-    '<span class="d num">' + (d != null ? Math.round(d) + ' nm · ' + Math.round(mins) + ' min' : '') + '</span></div>' +
+    '<span class="d num">' + (d != null ? Math.round(d) + ' nm · ' + Math.round(mins) + ' min' : '') + ' · ETA ' + hmZ(t) + '</span></div>' +
     '<div class="w wl">' + wxHtml(a, t) + '</div>' +
     (c.ek || !S.EK ? '' : '<div class="hint t-amber">' + th('不在公司机场授权表里', 'Not in the authorisation table') + '</div>') +
     (hs.length ? '<div class="hint">' + hs.map(h => '<span class="t-' + h.lv + '">◆ ' + th(esc(h.zh), esc(h.en)) + '</span>').join('　') + '</div>' : '') +
-    (rw ? '<div class="n">' + rw + '</div>' : '') + (window.LIVE && S.ofp ? LIVE.line(c.icao, c.icao === S.ofp.flight.dep ? 'dep' : 'arr') : '') + (nt ? '<div class="n">' + nt + '</div>' : '') +
-    '<div class="n t-info">' + th('按 ' + hmZ(t) + ' 到达估算', 'Assessed for arrival ' + hmZ(t)) + '</div></div>';
+    (rw ? '<div class="n">' + rw + '</div>' : '') + (window.LIVE && S.ofp ? LIVE.line(c.icao, c.icao === S.ofp.flight.dep ? 'dep' : 'arr') : '') + (nt ? '<div class="n">' + nt + '</div>' : '') + '</div>';
 }
 let lastList = 0;
 function renderList(force) {
@@ -1543,7 +1553,7 @@ function openSheet(icao) {
   const p = S.cur, d = p && p.pos ? distNm(p.pos, c.pos) : null;
   const t = (S.tview || now()) + (d != null ? (d / (p.gs > 250 ? p.gs : 450) * 60 + 12) * MIN : 0);
   const a = assess(c, t);
-  let h = '<button class="btn sm" style="float:right" onclick="closeSheet()">' + th('关闭', 'Close') + '</button>' +
+  let h = '<div class="sfull">' + '<button class="btn sm" style="float:right" onclick="closeSheet()">' + th('关闭', 'Close') + '</button>' +
     '<h2>' + c.icao + ' <span style="color:var(--dim);font-size:16px">' + esc(c.iata || '') + '</span></h2>' +
     '<div style="color:var(--dim);font-size:13px">' + esc((c.db && c.db[1]) || c.name || '') + (c.db ? ' · ' + th('标高', 'Elev') + ' ' + c.db[5] + ' ft' : '') + '</div>' +
     (d != null ? '<div style="margin-top:6px">' + th('距离', 'Dist') + ' <b>' + Math.round(d) + ' nm</b> · ' + th('方位', 'Brg') + ' ' + Math.round(brg(p.pos, c.pos)) + '°T · ETA <b>' + hmZ(t) + '</b></div>' : '') +
@@ -1561,8 +1571,29 @@ function openSheet(icao) {
   h += '<h3>' + th('NOTAM 要点（' + nN + ' 条中挑出）', 'NOTAM highlights (from ' + nN + ')') + nseg() + '</h3>' +
     (a.notes.length ? a.notes.map(n => { const nn = (S.ofp.notams[c.icao] || []).find(x => x.id === n.ids[0]) || { id: n.ids[0], text: n.raw }; return '<div style="margin:8px 0"><span class="t-' + n.lv + '">● ' + th(esc(n.zh), esc(n.en || n.zh)) + '</span> <span style="color:var(--dim);font-size:11px">' + n.ids.join(', ') + '</span>' + notamHtml(nn) + '</div>'; }).join('') : '<div style="color:var(--dim)">' + th('没有发现影响落地的 NOTAM', 'No landing-relevant NOTAM found') + '</div>') +
     '<details style="margin-top:10px"><summary>' + th('全部 NOTAM', 'All NOTAMs') + '（' + (S.ofp.notams[c.icao] || []).length + '）</summary>' + (S.ofp.notams[c.icao] || []).map(n => '<div style="margin:8px 0"><b>' + esc(n.id) + '</b> <span style="color:var(--dim);font-size:11px">' + dZ(n.from) + ' – ' + (n.to ? dZ(n.to) : 'UFN') + ' · ' + esc(n.cat) + '</span>' + notamHtml(n) + '</div>').join('') + '</details>';
-  $('sheet-in').innerHTML = h; $('sheet-in').dataset.re = 'ap|' + icao;
+  h += '</div>';
+  $('sheet-in').innerHTML = apBrief(c, t, d, a) + h; $('sheet-in').dataset.re = 'ap|' + icao; $('sheet-in').classList.remove('full');
   $('sheet').classList.add('open');
+}
+// 机场简明版（点机场先看到这个）：天气一句话、用哪条跑道、影响运行的通告标题；原文 / 解读 / 跑道表在「全部资料」里
+function apBrief(c, t, d, a) {
+  const cat = c.ek ? catAt(c.ek, t) : null, pk = a.rw && a.rw.pick, dot = { green: 'g', amber: 'a', red: 'r', none: 'x' }[a.rate];
+  const raw = [].concat(c.metar && c.metar.length ? ['METAR ' + c.metar[c.metar.length - 1]] : [], c.taf && c.taf.length ? ['TAF ' + c.taf.join(' ')] : []).join('\n');
+  const hs = ekHints(c.ek, t).filter(x => x.lv !== 'info');
+  const nt = a.notes.filter(n => n.lv !== 'info').slice(0, 5);
+  const rw = pk ? '<b>' + esc(pk.id) + '</b>' + (pk.head == null ? '' : ' · ' + th('逆风', 'head') + ' ' + pk.head + ' · ' + th('侧风', 'cross') + ' ' + pk.cross + (pk.tail ? ' · <span class="t-amber">' + th('顺风', 'tail') + ' ' + pk.tail + '</span>' : '')) + (a.rw.atis ? ' <span class="bdim">(ATIS)</span>' : '') + (a.rw.allLimited ? ' <span class="t-red">' + th('所有跑道都有限制', 'all runways restricted') + '</span>' : '') : '';
+  return '<div class="sbrief"><button class="btn sm" style="float:right" onclick="closeSheet()">' + th('关闭', 'Close') + '</button>' +
+    '<div class="bh">' + (cat ? catTag(cat) : '') + '<b class="bid">' + c.icao + '</b> <span class="bdim">' + esc(c.iata || '') + ' ' + esc((c.db && c.db[2]) || c.name || '') + '</span></div>' +
+    (d != null ? '<div class="bdim" style="margin-top:2px">' + Math.round(d) + ' nm · ETA <b style="color:var(--text)">' + hmZ(t) + '</b></div>' : '') +
+    '<div class="brow"><span class="bk">' + th('天气', 'WX') + '</span><span><span class="dot ' + dot + '"></span>' + wxHtml(a, t) + (raw ? ' <span class="braw-b" onclick="this.parentNode.parentNode.nextSibling.classList.toggle(\'on\')">' + th('原文', 'raw') + '</span>' : '') + '</span></div>' +
+    (raw ? '<div class="braw">' + esc(raw) + '</div>' : '<div></div>') +
+    (rw ? '<div class="brow"><span class="bk">' + th('跑道', 'RWY') + '</span><span>' + rw + '</span></div>' : '') +
+    (hs.length || nt.length || (!c.ek && S.EK) ? '<div class="brow"><span class="bk">' + th('注意', 'Note') + '</span><span>' +
+      (!c.ek && S.EK ? '<div class="t-amber">● ' + th('不在公司机场授权表里', 'Not in the authorisation table') + '</div>' : '') +
+      hs.slice(0, 2).map(x => '<div class="t-' + x.lv + '">● ' + th(esc(x.zh), esc(x.en)) + '</div>').join('') +
+      nt.map(n => '<div class="t-' + n.lv + '">● ' + th(esc(n.zh), esc(n.en || n.zh)) + '</div>').join('') + '</span></div>'
+      : '<div class="brow"><span class="bk">' + th('注意', 'Note') + '</span><span class="t-green">' + th('通告里没有影响运行的', 'No NOTAM affecting us') + '</span></div>') +
+    '<button class="btn sm bmore" onclick="$(\'sheet-in\').classList.add(\'full\');$(\'sheet\').scrollTop=0">ⓘ ' + th('全部资料（原文、解读、跑道表、全部通告）', 'Everything (raw, decode, runway table, all NOTAMs)') + '</button></div>';
 }
 function ekSection(c, t) {
   const e = c.ek, ti = typeIdx();
@@ -1928,7 +1959,7 @@ function drawDct() {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = (S.dct ? '✈ ' + th('直飞', 'DCT') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ' + Math.round(S.dct.d) + ' NM · ' + S.dct.gs + ' kt' : '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b>') + ' · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v147';
+const APPV = 'v148';
 // 产品版（卖给别的飞行员）：用他自己的后台；面试题库等只给我自己的功能隐藏
 const PRO = window.__ED === 'pro' || lsGet('ed') === 'pro'; if (PRO) document.documentElement.classList.add('pro');
 const DEF_CLOCK = PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';
