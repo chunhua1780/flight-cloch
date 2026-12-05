@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-12-06a';
+const BACKEND_VER = '2026-12-06b';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -1779,16 +1779,17 @@ function clockPaid_(p) {
     const L = JSON.parse(Utilities.newBlob(Utilities.base64Decode(g.j.content)).getDataAsString('UTF-8'));
     const today = Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd'), addD = (d, n) => Utilities.formatDate(new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5), 'UTC', 'yyyy-MM-dd');
     let key = licKey_(L, air, staff), renew = false;
-    if (key) { const r = L[key]; renew = true; r.exp = addD(r.exp && r.exp > today ? r.exp : today, days); r.off = 0; delete r.trial; delete r.self; if (!r.e && email) r.e = email; if (!r.n && name) r.n = name; r.pay = (r.pay || []).concat([id.slice(0, 8)]).slice(-10); }
+    if (key) { const r = L[key]; renew = true; if (r.exp) r.exp = addD(r.exp > today ? r.exp : today, days);   // 没有 exp = 永久码：不加到期日
+      r.off = 0; delete r.trial; delete r.self; if (!r.e && email) r.e = email; if (!r.n && name) r.n = name; r.pay = (r.pay || []).concat([id.slice(0, 8)]).slice(-10); }
     else { key = air + ':' + staff; const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 12; i++) c += AB.charAt(Math.floor(Math.random() * AB.length));
       L[key] = { c: c.replace(/(.{4})(?=.)/g, '$1-'), ed: 'pro', max: 2, off: 0, n: name, e: email, t: today, exp: addD(today, days), pay: [id.slice(0, 8)] }; }
     const put = gh_('put', 'lic/licences.json', { message: (renew ? 'renew ' : 'paid ') + key + (o.test ? ' (test)' : ''), content: Utilities.base64Encode(JSON.stringify(L, null, 1) + '\n', Utilities.Charset.UTF_8), sha: g.j.sha });
     if (!put || (put.code !== 200 && put.code !== 201)) return { ok: false, error: 'could not save, try again' };
     CacheService.getScriptCache().remove('lic');
-    const res = { ok: true, key: key, air: air, staff: staff, code: L[key].c, exp: L[key].exp, renew: renew };
+    const res = { ok: true, key: key, air: air, staff: staff, code: L[key].c, exp: L[key].exp || 'no expiry', renew: renew };
     pr.setProperty('paid_' + id, JSON.stringify(res));
     try { GmailApp.sendEmail(email, 'Your CrewDeck code' + (renew ? ' (renewed)' : ''),
-      'Hi ' + (name || '') + ',\n\nThank you for buying CrewDeck.\n\nAirline: ' + air + '\nStaff number: ' + staff + '\nActivation code: ' + L[key].c + '\nValid until: ' + L[key].exp + ' (2 devices)\n\n' +
+      'Hi ' + (name || '') + ',\n\nThank you for buying CrewDeck.\n\nAirline: ' + air + '\nStaff number: ' + staff + '\nActivation code: ' + L[key].c + '\nValid until: ' + (L[key].exp || 'no expiry') + ' (' + (L[key].max || 2) + ' devices)\n\n' +
       (renew ? 'Your existing code stays the same; it now runs one more year.\n\n' : '') +
       'How to use it: open https://crewdeck.app/setup.html, or sign in with Google in the app using ' + email + ' and the code is filled in for you.\n\nQuestions: just reply to this email.\n\nCrewDeck', { name: 'CrewDeck', replyTo: 'hello@crewdeck.app' }); } catch (e) {}
     try { GmailApp.sendEmail(TRIAL_NOTIFY, 'CrewDeck: ' + (o.test ? 'TEST ' : '') + (renew ? 'renewal ' : 'new sale ') + key, 'Name: ' + name + '\nEmail: ' + email + '\nCode: ' + L[key].c + '\nValid until: ' + L[key].exp + '\nOrder: ' + id + '\n'); } catch (e) {}
