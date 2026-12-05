@@ -2,7 +2,7 @@
    Safari 网页不能用蓝牙，所以用二维码传：起飞时间改了、ZFW 改了，再扫一次就行。 */
 (function () {
   'use strict';
-  const URLP = 'https://chunhua1780.github.io/flight-cloch/panel/';
+  const URLP = new URL('../panel/', location.href).href;   // 跟着现在的网址（crewdeck.app 或旧的 github.io）
   const r1 = v => Math.round(v * 10) / 10;
   function pkt() {
     const o = S.ofp; if (!o) return null;

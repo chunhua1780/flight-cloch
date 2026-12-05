@@ -78,3 +78,10 @@ Owner: Emirates B777 pilot. Replies in Chinese, plain language. All times UTC. E
 - iPad 上 S.ofp 是保存的「解析结果」（fa.ofp），旧版本解析的没有 etops；解析规则改了却没把 OFP.PV 加 1，所以不会用原文重读。现在 PV 11→12（以后改 ofp.js 一定要加 PV）。
 - Panel 摘要 SV 8→9：旧的 legs 有网时用新解析器重新读（etp / ENTRY/EXIT 坐标 / 距离）。
 - Assist 载入 OFP 的提示里直接写「ETOPS 180 · ENTRY1 +2h15 → EXIT1 +2h27 (ZLIC / ZWWW)」，并弹一次 toast。
+
+## 搬到 crewdeck.app（2026-12-06，Assist v144 / Panel pnl-v119）
+- Assist、Panel、Panel-eink 现在也在 https://crewdeck.app/assist/ 、/panel/ 、/panel-eink/（Cloudflare Worker crewdeck 从 KV 发文件）。以后发布：flight-cloch 照旧推 + `bash tools/pubcd.sh <改过的文件...>` 上传到 crewdeck.app（两个地方都要发，直到旧地址停掉）。
+- Worker：sw.js / files.json 不缓存；apk/pdf/woff2/gz 类型；新接口 `/api/move/<sha256>`（POST 存、GET 取，24 小时过期，CORS 允许 github.io）。
+- 搬家 `move.js`（Assist、Panel 共用）：旧地址顶上绿条「把数据搬过去」→ 本机用搬家码 PBKDF2+AES-GCM 加密 fa. pnl. gd. lbk. lb. 开头的设置 → 上传；新地址第一次打开（没有数据）顶上输入搬家码 → 解密写入 → 重新打开。服务器只有密文。太大时不带 fa.ofp（Assist 启动时用 fa.ofptext 重新读）。OFP 库（IndexedDB）不搬，收邮件 / 云端会重新拿。
+- panelqr.js 的 Panel 网址改成跟着当前网址。
+- Android APK 里内置旧地址（github.io/flight-cloch/panel），旧地址停掉前要出新 APK 指向 crewdeck.app。
