@@ -559,6 +559,22 @@ html.pro #b-iv{display:none!important}
 .sbrief .braw.on{display:block}
 .sbrief .braw-b{font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--dim);cursor:pointer;margin-left:4px;white-space:nowrap}
 .sbrief .bmore{margin-top:14px;width:100%}
+
+/* 地图左边的快捷键 */
+#qbar{position:absolute;left:10px;top:50px;z-index:510;display:flex;flex-direction:column;gap:6px}
+#b-leg.on+#qbar{display:none}
+#qbar .qb{width:52px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--hud);color:var(--dim);cursor:pointer;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:10.5px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#qbar .qb i{font-style:normal;font-size:17px;line-height:1.1}
+#qbar .qb.on{color:var(--green);border-color:var(--green)}
+#qbar .qb.dct{color:#fff;background:#7a3fd1;border-color:#a77bff}
+#qbar .qb.dct.arm{background:#d63bff;animation:blink 1s steps(2) infinite}
+#qbar .qb.dct.act{background:#fff;color:#7a3fd1}
+#dctpop{display:none;position:absolute;left:72px;top:50px;z-index:700;width:min(320px,calc(100% - 90px));background:var(--panel);border:2px solid #a77bff;border-radius:14px;padding:12px 14px;box-shadow:0 10px 34px rgba(0,0,0,.5);font-size:14px}
+#dctpop.open{display:block}
+#dctpop h4{margin:0 0 6px;font-size:18px}#dctpop .dr{color:var(--dim);font-size:13.5px;margin:3px 0}
+#dctpop .bt{display:flex;gap:8px;margin-top:10px}#dctpop .bt .btn{flex:1;font-size:15px;padding:9px}
+#mapwrap.dctarm #map{cursor:crosshair}
+#fixbar{bottom:auto!important;top:50px;left:72px!important;font-size:13px;border-color:#a77bff}
 </style>
 </head>
 <body>
@@ -583,6 +599,8 @@ html.pro #b-iv{display:none!important}
     <div id="map"></div>
     <button id="recenter" title="回到飞机 / Back to aircraft"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2 L20 21 L12 16.5 L4 21 Z"/></svg></button>
     <button id="b-leg" title="图例 / Legend">ⓘ</button>
+    <div id="qbar"><button class="qb" id="q-wp" title="航路点 / Waypoints"><i>☰</i><span data-i="航路点|WPT"></span></button><button class="qb" id="q-side" title="备降场 / Airports"><i>▤</i><span data-i="备降|APT"></span></button><button class="qb" id="q-pf" title="起落 / My T/O·LDG"><i>🛬</i><span data-i="起落|T/O"></span></button><button class="qb" id="q-th" title="深色 / 浅色"><i>◐</i><span data-i="黑白|Theme"></span></button><button class="qb dct" id="q-dct" title="直飞 / Direct to"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="7" width="10" height="10" rx="1"/><path d="M1 12h21M17 7l5 5-5 5"/></svg><span data-i="直飞|DCT"></span></button></div>
+    <div id="dctpop"></div>
     <div id="wwarn"></div>
     <div id="legend"></div>
     <div id="scrub"><span id="scrub-a" class="num"></span><input type="range" id="scrub-r" min="0" max="100" step="1" value="0"><span id="scrub-b" class="num"></span></div>
@@ -1098,7 +1116,7 @@ function drawRoute() {
     const fx = FIRWP[p.id];
     const mk = L.circleMarker(line[k], fx ? { radius: 6, color: '#fff', weight: 1.5, fillColor: MAPC().fir, fillOpacity: 1, interactive: true, bubblingMouseEvents: false } : { radius: 2, color: MAPC().wp, weight: 1, fillOpacity: 1, interactive: false })
       .bindTooltip((fx ? p.id + ' ▸' + fx.code : p.id) + (p.mora != null ? ' <span class="mora ' + moraLv(p.mora) + '">' + p.mora + '</span>' : ''), { permanent: true, direction: 'right', className: fx ? 'wp firwp' : 'wp', offset: [fx ? 6 : 4, 0] }).addTo(map);
-    if (fx) mk.on('click', () => openFir(fx.code));
+    if (fx) mk.on('click', () => S.dctArm ? dctAsk(p) : openFir(fx.code));
     L_wps.push(mk);
   });
   const tEta = (S.atd || o.times.std || Date.now()) + (o.times.trip || 0) * MIN;
@@ -1932,7 +1950,7 @@ function renderSrch(q) {
   $('srch').querySelectorAll('.r').forEach(r => r.onclick = () => { const id = r.dataset.id, t = +r.dataset.t; srchSel = S.pts.find(x => x.id === id && x.t === t); S.follow = false; rcOn(false); viewAt(srchSel.pos, Math.max(map.getZoom(), 7)); renderSrch(id); setTimeout(() => $('srch-t') && $('srch-t').focus(), 50); });
   $('srch-x').onclick = () => { $('srch').style.display = 'none'; };
   if ($('srch-clr')) $('srch-clr').onclick = () => { setFix(null); renderSrch(''); };
-  if ($('srch-dct')) $('srch-dct').onclick = () => { directTo(srchSel); $('srch').style.display = 'none'; };
+  if ($('srch-dct')) $('srch-dct').onclick = () => { $('srch').style.display = 'none'; dctAsk(srchSel); };
   if ($('srch-ok')) { const go = () => { const v = $('srch-t').value.replace(/\D/g, ''); if (!/^\d{4}$/.test(v) || +v.slice(0, 2) > 23 || +v.slice(2) > 59) { toast(th('请输入 4 位 UTC 时间，例如 0930', 'Enter 4-digit UTC time, e.g. 0930')); return; }
       // 取离现在最近的那一天（前后 12 小时）
       const n = atP(srchSel.t), d = new Date(n); let at = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), +v.slice(0, 2), +v.slice(2));
@@ -1979,7 +1997,7 @@ function drawDct() {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = (S.dct ? '✈ ' + th('直飞', 'DCT') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ' + Math.round(S.dct.d) + ' NM · ' + S.dct.gs + ' kt' : '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b>') + ' · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v149';
+const APPV = 'v150';
 // 产品版（卖给别的飞行员）：用他自己的后台；面试题库等只给我自己的功能隐藏
 const PRO = window.__ED === 'pro' || lsGet('ed') === 'pro'; if (PRO) document.documentElement.classList.add('pro');
 const DEF_CLOCK = PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';
@@ -2080,7 +2098,7 @@ function renderWp(force) {
     const k = e.dataset.k, nt = e.getBoundingClientRect().top;
     if (old[k] != null && prevNext) { const d = old[k] - nt; if (Math.abs(d) > 1) { e.animate([{ transform: 'translateY(' + d + 'px)' }, { transform: 'none' }], { duration: e.classList.contains('past') ? 900 : 600, easing: e.classList.contains('past') ? 'cubic-bezier(.3,1.3,.5,1)' : 'ease-out' }); } }
     if (prevNext && e.classList.contains('next')) e.classList.add('popin');
-    e.onclick = () => { const [id, t] = k.split('_'); const pt = S.pts.find(x => x.id === id && String(x.t) === t); if (!pt) return; S.follow = false; rcOn(false); viewAt(pt.pos, Math.max(map.getZoom(), 7)); srchSel = pt; $('srch').style.display = 'block'; renderSrch(id); };
+    e.onclick = () => { const [id, t] = k.split('_'); const pt = S.pts.find(x => x.id === id && String(x.t) === t); if (!pt) return; if (S.dctArm) { dctAsk(pt); return; } S.follow = false; rcOn(false); viewAt(pt.pos, Math.max(map.getZoom(), 7)); srchSel = pt; $('srch').style.display = 'block'; renderSrch(id); };
   });
 }
 const FIRWPS = () => { const o = {}; ((S.ofp && S.ofp.firs) || []).forEach(f => { if (f.wp) o[f.wp] = f; }); return o; };
@@ -2546,6 +2564,54 @@ document.addEventListener('click', e => { if (!e.target.closest('#b-tools')) $('
 
 const SIM = new URLSearchParams(location.search).get('sim');
 if (SIM != null) setTimeout(() => { if (S.ofp) { const at = (S.ofp.times.std || 0) + 20 * MIN; S.sim = at + (+SIM) * MIN - Date.now(); setATD(at); } }, 800);
+</script>
+<script>
+/* 快捷键 + 直飞（DCT） */
+(function () {
+  const q = id => document.getElementById(id);
+  const sync = () => { q('q-wp').classList.toggle('on', q('sw-wp').classList.contains('on')); q('q-side').classList.toggle('on', q('sw-side').classList.contains('on')); q('q-pf').classList.toggle('on', q('sw-pf').classList.contains('on'));
+    q('q-dct').classList.toggle('act', !!S.dct); q('q-dct').classList.toggle('arm', !!S.dctArm); $('mapwrap').classList.toggle('dctarm', !!S.dctArm); };
+  q('q-wp').onclick = () => { q('sw-wp').click(); setTimeout(sync, 50); };
+  q('q-side').onclick = () => { q('sw-side').click(); setTimeout(sync, 50); };
+  q('q-pf').onclick = () => { q('sw-pf').click(); setTimeout(sync, 50); };
+  q('q-th').onclick = () => q('b-theme').click();
+  setInterval(sync, 1500); setTimeout(sync, 500);
+  const pop = q('dctpop'), close = () => { pop.classList.remove('open'); S.dctArm = false; sync(); };
+  const fut = () => { const m = elAt(now()); return (S.pts || []).filter(p => p.t > m + 1 && !/^(TOC|TOD)$/.test(p.id)); };
+  // 确认窗口：显示距离、时间、新 ETA
+  window.dctAsk = function (pt) {
+    if (!S.ofp) { toast(th('先载入 OFP', 'Load an OFP first')); return; }
+    if (!S.atd) { toast(th('起飞以后才能直飞（先填 ATD）', 'Direct-to needs an ATD')); return; }
+    const t = now(), m = elAt(t), cur = posAt(m); if (!cur || !pt || pt.t <= m) { toast(th('这个点已经飞过了', 'Already passed')); return; }
+    const d = distNm(cur.pos, pt.pos), dRoute = pt.dist - cur.dist, dMin = pt.t - m; let gs = dRoute > 20 && dMin > 2 ? dRoute / dMin * 60 : cur.gs; if (!gs || gs < 200 || gs > 700) gs = cur.gs > 200 ? cur.gs : 480;
+    const min = d / gs * 60, save = Math.round(dMin - min), eta = atP(S.ofp.times.trip) - save * MIN;
+    S.dctArm = false; sync();
+    pop.innerHTML = '<h4>✈ ' + th('直飞', 'DIRECT TO') + ' ' + esc(pt.id) + '</h4>' +
+      '<div class="dr">' + th('从现在位置', 'From present position') + ' · <b style="color:var(--text)">' + Math.round(d) + ' NM</b> · ' + Math.round(min) + ' min · ' + th('到点', 'over') + ' <b style="color:var(--text)">' + hmZ(t + min * MIN) + '</b></div>' +
+      '<div class="dr">' + th('比原航路', 'vs route') + ' ' + (save >= 0 ? th('省 ', 'saves ') + save : th('多 ', 'adds ') + (-save)) + ' min · ETA ' + S.ofp.flight.arr + ' <b style="color:var(--text)">' + hmZ(eta) + '</b></div>' +
+      '<div class="bt"><button class="btn pri" id="dct-go">' + th('直飞', 'Direct') + '</button><button class="btn" id="dct-no">' + th('取消', 'Cancel') + '</button></div>';
+    pop.classList.add('open');
+    q('dct-go').onclick = () => { close(); directTo(pt); try { $('srch').style.display = 'none'; } catch (e) {} setTimeout(sync, 100); };
+    q('dct-no').onclick = close;
+  };
+  q('q-dct').onclick = () => {
+    if (pop.classList.contains('open')) { close(); return; }
+    if (S.dct) { pop.innerHTML = '<h4>✈ ' + th('正在直飞 ', 'Direct to ') + esc(S.dct.id) + '</h4><div class="dr">' + th('点地图上的航路点，或者航路点列表里的点，可以改直飞别的点', 'Tap another waypoint on the map or in the list to change') + '</div><div class="bt"><button class="btn" id="dct-cx">' + th('取消直飞（回到原航路）', 'Cancel direct') + '</button><button class="btn" id="dct-no">' + th('关闭', 'Close') + '</button></div>';
+      pop.classList.add('open'); S.dctArm = true; sync(); q('dct-cx').onclick = () => { close(); setFix(null); }; q('dct-no').onclick = close; return; }
+    if (!S.ofp) { toast(th('先载入 OFP', 'Load an OFP first')); return; }
+    if (!S.atd) { toast(th('起飞以后才能直飞（先填 ATD）', 'Direct-to needs an ATD')); return; }
+    S.dctArm = true; sync();
+    pop.innerHTML = '<h4>✈ ' + th('直飞到哪个点？', 'Direct to which point?') + '</h4><div class="dr">' + th('在地图上点一下（会选最近的航路点），或者点航路点列表里的点', 'Tap the map (nearest waypoint is picked) or a point in the waypoint list') + '</div><div class="bt"><button class="btn" id="dct-no">' + th('取消', 'Cancel') + '</button></div>';
+    pop.classList.add('open'); q('dct-no').onclick = close;
+  };
+  // 直飞模式下点地图：选离点的位置最近的、还没飞过的航路点
+  // 直飞模式下点地图（先于地图上其他东西接住）：选屏幕上离手指最近的、还没飞过的航路点
+  $('map').addEventListener('click', e => { if (!S.dctArm) return; e.stopPropagation(); e.preventDefault();
+    const P = fut(); if (!P.length) { toast(th('后面没有航路点了', 'No waypoints ahead')); return; }
+    const r = $('map').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, bd = 1e9;
+    P.forEach(p => { const c = map.latLngToContainerPoint(p.pos), d = Math.hypot(c.x - x, c.y - y); if (d < bd) { bd = d; best = p; } });
+    if (best && bd < 60) dctAsk(best); else toast(th('点在航路点附近一点（或者点右边航路点列表）', 'Tap closer to a waypoint (or use the waypoint list)'), 3000); }, true);
+})();
 </script>
 <script src="cbtl.js"></script>
 <script src="move.js"></script>
