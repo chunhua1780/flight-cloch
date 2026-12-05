@@ -68,11 +68,11 @@
   }
   function redraw() { try { lastList = 0; renderList(true); } catch (e) {} }
   const PH = { dep: ['🛫 起飞', '🛫 Departure'], enr: ['✈️ 航路', '✈️ En route'], arr: ['🛬 目的地', '🛬 Destination'], altn: ['🔁 备降场', '🔁 Alternates'], gen: ['📋 公司 / 签派', '📋 Company / dispatch'] };
-  function html(onlyRed) {
+  function html(onlyRed, only) {   // only = 机场列表：只要这些机场的条目（当前备降页用）
     if (!S.ofp) return ''; load();
-    if (!B) return onlyRed ? '' : '<div class="ap" style="cursor:default"><div class="h"><span class="id">🤖 AI</span><span style="flex:1">' + th('整份 OFP 的关键影响', 'Key impacts from the whole OFP') + '</span><span class="small" style="cursor:pointer" onclick="AIB.fetch(true)">⟳</span></div><div class="small" style="color:var(--dim)">' + (msg || (navigator.onLine ? th('有网时自动读', 'Reads automatically when online') : th('离线：有网时再读', 'Offline — will read when online'))) + '</div></div>';
-    const L = B.items.filter(x => !onlyRed || x.lv === 'red'); if (onlyRed && !L.length) return '';
-    let h = '<div class="ap" style="cursor:default;border-left:5px solid ' + (L.some(x => x.lv === 'red') ? 'var(--red)' : 'var(--amber)') + '"><div class="h"><span class="id">🤖 AI</span><span style="flex:1">' + th('整份 OFP 的关键影响', 'Key impacts from the whole OFP') + '</span><span class="small" style="cursor:pointer" onclick="AIB.fetch(true)">⟳</span></div>';
+    if (!B) return onlyRed || only ? '' : '<div class="ap" style="cursor:default"><div class="h"><span class="id">🤖 AI</span><span style="flex:1">' + th('整份 OFP 的关键影响', 'Key impacts from the whole OFP') + '</span><span class="small" style="cursor:pointer" onclick="AIB.fetch(true)">⟳</span></div><div class="small" style="color:var(--dim)">' + (msg || (navigator.onLine ? th('有网时自动读', 'Reads automatically when online') : th('离线：有网时再读', 'Offline — will read when online'))) + '</div></div>';
+    const L = B.items.filter(x => (!onlyRed || x.lv === 'red') && (!only || (x.icao && only.includes(x.icao) && x.lv !== 'info'))); if ((onlyRed || only) && !L.length) return '';
+    let h = '<div class="ap" style="cursor:default;border-left:5px solid ' + (L.some(x => x.lv === 'red') ? 'var(--red)' : 'var(--amber)') + '"><div class="h"><span class="id">🤖 AI</span><span style="flex:1">' + (only ? th('这些备降场的重点（天气 / 通告）', 'Key points for these alternates (WX / NOTAM)') : th('整份 OFP 的关键影响', 'Key impacts from the whole OFP')) + '</span><span class="small" style="cursor:pointer" onclick="AIB.fetch(true)">⟳</span></div>';
     ['dep', 'enr', 'arr', 'altn', 'gen'].forEach(p => {
       const g = L.filter(x => (x.ph || 'gen') === p); if (!g.length) return;
       h += '<div style="margin-top:6px;font-weight:700">' + th(PH[p][0], PH[p][1]) + '</div>' + g.map(x => '<div class="' + (x.lv === 'red' ? 't-red' : x.lv === 'amber' ? 't-amber' : '') + '" style="margin-top:3px">● ' + (x.icao ? '<b>' + esc(x.icao) + '</b> ' : '') + thb(esc(x.zh), esc(x.en || '')) +

@@ -1425,12 +1425,15 @@ function renderList(force) {
   let arr = candidates().map(c => { const d = distNm(p.pos, c.pos); return { c, d, mins: d / gs * 60 + (d > 40 ? 12 : 0) }; });
   let title = '';
   const usable = x => x.c.ek ? (catAt(x.c.ek, t0 + x.mins * MIN) || '-') !== '-' : x.c.ofp;
-  const cur = currentAlts(arr, t0, usable);
+  // 当前备降：不算起飞机场和目的地（用户：不要迪拜；要的是航路上现在最近能备降的）
+  const odx = S.ofp ? [S.ofp.flight.dep, S.ofp.flight.arr] : [], notOD = x => !odx.includes(x.c.icao) && !(x.c.roles || []).some(r => r === 'dep' || r === 'dest');
+  const cur = currentAlts(arr.filter(notOD), t0, usable);
   updateMap(p, arr.filter(x => x.d <= R2 && usable(x)));
   if (S.tab === 'now') {
-    const n2 = arr.filter(x => usable(x) && x.d <= R2).length;
-    title = (window.AIB ? AIB.html(true) : '') + summary(cur, n2);   // 当前备降不再显示目的地天气卡（太占地方；在「目的地/备降」里看）
-    arr = cur.length ? cur : arr.filter(usable).sort((a, b) => a.d - b.d).slice(0, 5);
+    const n2 = arr.filter(x => usable(x) && notOD(x) && x.d <= R2).length;
+    arr = cur.length ? cur : arr.filter(x => usable(x) && notOD(x)).sort((a, b) => a.d - b.d).slice(0, 5);
+    // AI 重点（天气 / 通告）：只显示这里列出的备降场的，不显示起飞机场、目的地
+    title = summary(cur, n2) + (window.AIB ? AIB.html(false, arr.slice(0, 6).map(x => x.c.icao)) : '');
   }
   else if (S.tab === 'route') {
     $('list').innerHTML = timeline(usable);
@@ -1919,7 +1922,7 @@ function drawDct() {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = (S.dct ? '✈ ' + th('直飞', 'DCT') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ' + Math.round(S.dct.d) + ' NM · ' + S.dct.gs + ' kt' : '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b>') + ' · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v145';
+const APPV = 'v146';
 // 产品版（卖给别的飞行员）：用他自己的后台；面试题库等只给我自己的功能隐藏
 const PRO = window.__ED === 'pro' || lsGet('ed') === 'pro'; if (PRO) document.documentElement.classList.add('pro');
 const DEF_CLOCK = PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';
