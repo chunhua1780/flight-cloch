@@ -69,3 +69,7 @@ Owner: Emirates B777 pilot. Replies in Chinese, plain language. All times UTC. E
 - ofp.js：ETOPS ENTRY/EXIT 前面那行只有距离（"   121    /"）以前漏算 → 后面累计距离少 ~200 NM（EK309 现在 = GND DIST 3582）。OFP:/ETOPS MINS/ENTRY 正则放宽；有 ETOPS 区段也算 ETOPS。
 - buildPts（Assist）/ Panel X：ENTRYn/EXITn 用 ETOPS 表坐标（以前按错的距离插值，位置偏 200 NM）。
 - ETOPS 标签点一下：不在区段时也预览绿圈 1 分钟。
+
+## v142（2026-12-05）
+- 「当前备降」顶上不再显示目的地（迪拜）天气卡（LIVE.impact），太占地方；「目的地/备降」里照旧。
+- checkUpdate 另外直接拿 sw.js（no-store，SW 放行）比版本号；网上更新就显示绿条，点了 forceReload。
