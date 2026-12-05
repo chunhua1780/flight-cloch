@@ -127,8 +127,15 @@
   }
   const ftTxt = ft => ft >= 18000 ? 'FL' + Math.round(ft / 100) : ft.toLocaleString('en-US') + 'ft';
   // 从飞机现在的位置到逃逸航路第一个点：第一个点在航路上就沿航路走（掉头 = 往回飞），否则直飞过去
-  function leadIn(e) {
-    const p = S.cur, f = e.pts.find(w => w.pos); if (!p || !p.pos || !f) return [];
+  // 智能接入：从飞机现在的位置看，逃逸航路上已经「过了」的点就跳过（到下一个点比先回到这个点更近 = 这个点已经在身后，回去是绕路）
+  // 例：A → B → C，已经过了 B：直接接到 C 往后飞，不会先飞回 B。掉头时 B 在回去的路上，照样经过 B
+  function joinIdx(fx) {
+    const p = S.cur; if (!p || !p.pos) return 0; let j = 0;
+    while (j < fx.length - 1 && gc(p.pos, fx[j + 1].pos) < gc(fx[j].pos, fx[j + 1].pos) - 2) j++;
+    return j;
+  }
+  function leadIn(f) {
+    const p = S.cur; if (!p || !p.pos || !f) return [];
     if (f.dist == null) return [p.pos];
     const out = [p.pos], P = S.pts.filter(q => !q.interp || true);
     if (f.dist < p.dist) { for (let i = P.length - 1; i >= 0; i--) if (P[i].dist < p.dist && P[i].dist > f.dist) out.push(P[i].pos); }
@@ -175,13 +182,17 @@
         const fx2 = e.pts.filter(w => w.pos);
         if (!fx2.length) return;
         // 要飞的那组从飞机位置画起；其它的从 DP 画起
-        const lead = hot ? leadIn(e) : [x.pos];
+        const jn = hot ? joinIdx(fx2) : 0, skip = fx2.slice(0, jn), prevId = jn ? fx2[jn - 1].id : x.d.id;
+        if (jn) fx2.splice(0, jn);
+        const lead = hot ? leadIn(fx2[0]) : [x.pos];
         const pts = lead.concat(fx2.map(w => w.pos)), f0 = fx2[0].fl, M = meaMap(x.d);
-        const ids = lead.map((_, i) => i === lead.length - 1 ? x.d.id : null).concat(fx2.map(w => w.id));
+        const ids = lead.map((_, i) => i === lead.length - 1 ? prevId : null).concat(fx2.map(w => w.id));
         const fls = lead.map(() => f0).concat(fx2.map(w => w.fl)), ests = lead.map(() => false).concat(fx2.map(w => w.q === 'est'));
         const info = pts.map((_, k) => k ? legMin(M, ids[k - 1] || (k === 1 ? x.d.id : null), ids[k], fls[k - 1], fls[k]) : {});
         // 掉头沿航路回去的那几段：用 DP 到第一个点的 MEA
-        const first = legMin(M, x.d.id, fx2[0].id, f0, f0);
+        const first = legMin(M, prevId, fx2[0].id, f0, f0);
+        // 已经过了的点：灰色小圈，表示跳过
+        skip.forEach(w => L.circleMarker(w.pos, { radius: 3, color: '#8d9ab3', weight: 1, fillColor: '#8d9ab3', fillOpacity: .5, interactive: false }).addTo(LY).bindTooltip(esc(w.id) + ' ✓', { permanent: true, direction: 'right', className: 'wp dwp', offset: [5, 0], opacity: .55 }));
         for (let k = 1; k < lead.length; k++) info[k] = first;
         if (lead.length) info[lead.length] = info[lead.length].mea ? info[lead.length] : first;
         const mins = info.map(i => i.ft || null);

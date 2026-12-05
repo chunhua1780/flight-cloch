@@ -426,7 +426,7 @@ const MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SE
 let busy = false, BAD = [];
 // 版本：网页版本（自动更新）+ App 版本
 const VER = () => { let w = '', a = ''; try { w = window.AndroidPanel && AndroidPanel.webVer ? AndroidPanel.webVer() : ''; a = window.AndroidPanel && AndroidPanel.version ? AndroidPanel.version() : ''; } catch (e) {} return 'v' + (w || PAGEV).slice(-8) + (a ? ' · App ' + a : ''); };
-const PAGEV = '202612011319';
+const PAGEV = '202612051200';
 async function update(quiet) {
   if (busy) return; if (!navigator.onLine) { MSG = '📵 ' + X('离线', 'Offline'); draw(); return; }
   if (!ls('key') && !GH().tok) { openSet(); return; }
@@ -525,7 +525,7 @@ const FIRN = [
   [/\bBIRDS?\b[^.]{0,60}(?:ACTIVIT|MIGRAT|FLOCK|STRIKE)/, 'amber', '鸟群活动', 'Bird activity'],
   [/ARTILLERY|FIRING|\bEXER\b|MIL(?:ITARY)? EXERCISE|PARA DROP|DANGER AREA|DNG AREA|RESTRICTED AREA|PROHIBITED/, 'amber', '军事活动 / 限制区', 'Military activity / restricted area']
 ];
-const SV = 7;   // 摘要格式版本：旧的（没有航路坐标）有网时会重新读
+const SV = 8;   // 摘要格式版本：旧的（没有航路坐标）有网时会重新读
 const FIRALIAS = { ZGGG: 'ZGZU', ZGNN: 'ZGZU', ZJSY: 'ZJSA', ZPPP: 'ZPKM', ZBAA: 'ZBPE', ZSSS: 'ZSHA', ZHHH: 'ZHWH', ZLLL: 'ZLHW', ZWWW: 'ZWUQ' };
 function summarize(o) {
   const f = o.flight, t = o.times, W = o.weights || {}, F = o.fuel || {}, N = o.navlog || [], X = wptFill(N, Object.assign({}, o.fixes || {}));   // 缺坐标的点用上传的航路点数据库补
@@ -538,7 +538,7 @@ function summarize(o) {
     WX.notams(o.notams[icao], at).filter(n => n.lv !== 'info').slice(0, 5).forEach(n => out.push({ lv: n.lv, zh: role[0] + ' ' + icao + '：' + n.zh, en: role[1] + ' ' + icao + ': ' + n.en, loc: icao, id: n.ids[0] }));
     return out;
   };
-  const leg = { sv: SV, ofpn: f.ofpn || 0, drw: f.depRwy || '', arw: f.arrRwy || '', sid: ((o.navlog || [])[1] && /^[A-Z]{3,6}\d[A-Z]?$/.test(o.navlog[1].awy || '') ? o.navlog[1].awy : ''), star: (() => { const z = (o.navlog || [])[(o.navlog || []).length - 1]; return z && /^[A-Z]{3,6}\d[A-Z]?$/.test(z.awy || '') ? z.awy : ''; })(), k: f.no + f.date, no: f.no, date: f.date, dep: f.dep, arr: f.arr, ai: f.depIata, bi: f.arrIata, reg: f.reg || '', ty: f.type || '',
+  const leg = { sv: SV, ofpn: f.ofpn || 0, etp: (f.etops || (o.etops && (o.etops.segs || []).length)) ? ((o.etops && o.etops.mins) || 1) : 0, rcf: f.rcf || 0, drw: f.depRwy || '', arw: f.arrRwy || '', sid: ((o.navlog || [])[1] && /^[A-Z]{3,6}\d[A-Z]?$/.test(o.navlog[1].awy || '') ? o.navlog[1].awy : ''), star: (() => { const z = (o.navlog || [])[(o.navlog || []).length - 1]; return z && /^[A-Z]{3,6}\d[A-Z]?$/.test(z.awy || '') ? z.awy : ''; })(), k: f.no + f.date, no: f.no, date: f.date, dep: f.dep, arr: f.arr, ai: f.depIata, bi: f.arrIata, reg: f.reg || '', ty: f.type || '',
     cs: f.cs || '', std: t.std, tx: t.taxi || 0, tr: t.trip || 0, fl: (+(String(t.crzFl || '').replace(/\D/g, '')) || 350) * 100, n: N.map(w => X[w.id] ? [w.id, w.t, Math.round(X[w.id][0] * 1000) / 1000, Math.round(X[w.id][1] * 1000) / 1000] : [w.id, w.t]), fi: (o.firs || []).filter(x => x.wp).map(x => [x.name.replace(/ FIR$/, ''), x.code, x.wp, x.t]), c: [], R: { dep: [], enr: [], arr: [] }, ap: [f.dep, f.arr].concat((o.alternates || []).map(a => a.icao)), nt: {} };
   // 全部通告（每个机场、每个管制区）：编号、原文、生效时间 —— 点开能看全文、译文、地图上的区域
   Object.keys(o.notams || {}).forEach(k => { leg.nt[k] = o.notams[k].map(n => [n.id, n.text, n.from, n.to]); });
@@ -762,7 +762,7 @@ function ovwShow(L, ph, el) {
 let BAT = null, SBLS = null, SBOFP = 0;
 function sbarShow(LS) { if (LS !== undefined) SBLS = LS; const S = SBLS, b = $('sbar'); let h = '';
   if (S) h += S.src === 'GPS' ? 'GPS' : '<span class="es">EST</span>';   // 只要三个字母
-  if (SBOFP) h += (h ? '  ·  ' : '') + 'OFP ' + SBOFP;
+  if (SBOFP) h += (h ? '  ·  ' : '') + 'OFP ' + SBOFP;   // 例如「OFP 12 · ETOPS 180 · RCF」
   if (BAT) h += (h ? '  ·  ' : '') + '<span' + (BAT.l < .2 && !BAT.c ? ' class="lo"' : '') + '>' + (BAT.c ? '⚡' : '🔋') + Math.round(BAT.l * 100) + '%</span>';
   if (b.innerHTML !== h) b.innerHTML = h; }
 try { if (navigator.getBattery) navigator.getBattery().then(bt => { const u = () => { BAT = { l: bt.level, c: bt.charging }; sbarShow(); }; u(); bt.addEventListener('levelchange', u); bt.addEventListener('chargingchange', u); }).catch(() => {}); } catch (e) {}
@@ -894,7 +894,7 @@ function draw() {
   if (!DEMO) setNight(MODE === 'night' || (MODE === 'auto' && P && isDark(now, [0, P.p[0], P.p[1]], LS.alt != null ? LS.alt : altAt(L, ph, el))));
   // 地图角上：现在在哪个管制区（离线边界数据库）、位置来源
   const FH = P && P.p ? firHere(P.p[0], P.p[1], L) : null; $('firl').textContent = FH && !L.noOfp ? FH.label : '';
-  SBOFP = L.noOfp ? 0 : (L.ofpn || 0); sbarShow(L.noOfp ? null : LS);
+  SBOFP = L.noOfp || !L.ofpn ? 0 : L.ofpn + (L.etp ? ' · ETOPS' + (L.etp > 1 ? ' ' + L.etp : '') : '') + (L.rcf ? ' · RCF' : ''); sbarShow(L.noOfp ? null : LS);
   $('gpsb').className = LS.src === 'GPS' ? 'gps' : ''; $('gpsb').textContent = L.noOfp ? '' : LS.src === 'GPS' ? 'GPS' + (LS.gs != null ? ' ' + LS.gs + 'kt' : '') + (LS.alt != null ? ' ' + Math.round(LS.alt / 100) * 100 + 'ft' : '') : X('计划位置', 'PLAN');
   $('demob').style.display = DEMO ? 'block' : 'none'; if (DEMO) $('demob').textContent = '▶ ' + X('演示中 ', 'Demo ') + hmZ(now) + 'Z · ' + X('点这里结束', 'tap to stop');
   // 一行四格
@@ -1294,7 +1294,7 @@ $('apn').onclick = e => { const k = e.target.closest('[data-apn]'); if (k) { k.d
 function depShow(L, ph, off, now) {
   const b = $('depc'), c = $('tocd'); let h = '', t = '';
   if (ph === 0 && !L.noOfp) {
-    h = (L.ofpn ? '<div class="on">OFP<b>' + L.ofpn + '</b></div>' : '') + (L.drw ? '<div class="rw"><small>' + esc(L.dep) + '</small>RWY ' + esc(L.drw) + '</div>' : '') + (L.sid ? '<div class="sd">' + esc(L.sid) + '</div>' : '');
+    h = (L.ofpn ? '<div class="on">OFP<b>' + L.ofpn + '</b>' + (L.etp ? '<i style="font-style:normal;font-weight:900;margin-left:4px">ETOPS' + (L.etp > 1 ? ' ' + L.etp : '') + '</i>' : '') + (L.rcf ? '<i style="font-style:normal;font-weight:900;margin-left:4px">RCF</i>' : '') + '</div>' : '') + (L.drw ? '<div class="rw"><small>' + esc(L.dep) + '</small>RWY ' + esc(L.drw) + '</div>' : '') + (L.sid ? '<div class="sd">' + esc(L.sid) + '</div>' : '');
     // 只倒数轮挡时间（STD 计划撤轮挡）；过了还没起飞就显示过了多久（+）。剩余分钟往下取整
     const hm = ms => { const m = Math.floor(Math.abs(ms) / MIN); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }, sd = L.std;
     if (sd && sd - now < 24 * HOUR) h += '<div class="cd"><small>' + XS('轮挡', 'OFF BLK') + ' ' + hmZ(sd) + 'Z</small>' + (sd >= now ? hm(sd - now) : '+' + hm(now - sd)) + '</div>';   // 倒计时放在地图卡片里（不再挂在航班号下面）
@@ -1345,7 +1345,8 @@ $('warn').onclick = () => { ls('alclosed', ''); draw(); };
 $('wpop').onclick = e => { const t = e.target.closest('.it[data-id]'); if (t) openNotams(t.dataset.loc, t.dataset.id); else $('wpop').style.display = 'none'; };
 $('wpl').onclick = async e => { if (e.target.closest('[data-more]')) { ls('wpall', ls('wpall') === '1' ? '0' : '1'); draw(); return; } const t = e.target.closest('[data-fir]'); if (t) { openNotams(t.dataset.fir); return; }
   const w = e.target.closest('.wp[data-w]'); if (!w || !CUR || !CUR.n) return;   // 点航路点：填过这个点的实际时间
-  const v = await askT(X('过 ', 'Time over ') + w.dataset.w + X(' 的实际时间（UTC，4 位，例如 0815；留空 = 取消过点修正）', ' (UTC, e.g. 0815; empty = clear)'), hmZ(Date.now())); if (v === null) return;
+  const w0 = CUR.n.find(x => x[0] === w.dataset.w), past0 = w0 && (Date.now() - offOf(CUR)) / MIN >= w0[1];
+  const v = await askT(X('过 ', 'Time over ') + w.dataset.w + X(past0 ? ' 的实际时间' : ' 的预计时间（FMS 上的 ETA）', past0 ? ' — actual' : ' — expected (FMS ETA)') + X('（UTC，4 位；提前 / 晚了，飞机位置马上跟着调整；留空 = 取消过点修正）', ' (UTC, 4 digits; position moves at once; empty = clear)'), w0 ? hmZ(offOf(CUR) + w0[1] * MIN) : hmZ(Date.now())); if (v === null) return;
   if (!/^\d{4}$/.test(v.trim())) { ls('ato.' + CUR.k, ''); draw(); return; }
   const wp = CUR.n.find(x => x[0] === w.dataset.w), plan = offOf(CUR) + wp[1] * MIN, d0 = Date.UTC(new Date(plan).getUTCFullYear(), new Date(plan).getUTCMonth(), new Date(plan).getUTCDate()) + (+v.slice(0, 2) * 60 + +v.slice(2)) * MIN;
   ls('ato.' + CUR.k, JSON.stringify({ w: wp[0], t: [d0 - 864e5, d0, d0 + 864e5].sort((a, b) => Math.abs(a - plan) - Math.abs(b - plan))[0] })); draw(); };
@@ -1369,8 +1370,8 @@ $('row').addEventListener('click', async e => {
   if (e.target.closest('#c-zfw')) { $('b-zfw').click(); return; }
   if (e.target.closest('#c-fir')) { const FI = L.fi || [], el = (Date.now() - offOf(L)) / MIN, fx = FI.find(f => f[3] > Math.max(0, el)); if (fx) openNotams(FIRALIAS[fx[1]] || fx[1]); return; }
   if (e.target.closest('#c-wp') && L.n) {
-    const off = offOf(L), el = (Date.now() - off) / MIN, last = L.n.filter(w => w[1] <= el).slice(-1)[0] || L.n[1] || L.n[0];
-    const v = await askT(X('过点时间：航路点 + UTC 时间（例如 ', 'Time over waypoint: name + UTC (e.g. ') + (last ? last[0] : 'CHILA') + ' ' + hmZ(Date.now()) + X('）；留空 = 取消过点修正', '); empty = clear'), last ? last[0] + ' ' + hmZ(Date.now()) : ''); if (v === null) return;
+    const off = offOf(L), el = (Date.now() - off) / MIN, last = L.n.find(w => w[1] > el) || L.n.filter(w => w[1] <= el).slice(-1)[0] || L.n[1] || L.n[0];   // 默认填下一个点和它现在的预计时间
+    const v = await askT(X('过点时间：航路点 + UTC 时间（例如 ', 'Time over waypoint: name + UTC (e.g. ') + (last ? last[0] : 'CHILA') + ' ' + hmZ(Date.now()) + X('）；留空 = 取消过点修正', '); empty = clear'), last ? last[0] + ' ' + hmZ(off + last[1] * MIN) : ''); if (v === null) return;
     const mm = /^\s*([A-Z0-9]{2,8})\s+(\d{4})\s*$/i.exec(v); if (!mm) { ls('ato.' + L.k, ''); draw(); return; }
     const w = L.n.find(x => x[0] === mm[1].toUpperCase()); if (!w) { alert(X('这条航路上没有 ', 'No waypoint ') + mm[1]); return; }
     const plan = offOf(L) + w[1] * MIN, d0 = Date.UTC(new Date(plan).getUTCFullYear(), new Date(plan).getUTCMonth(), new Date(plan).getUTCDate()) + (+mm[2].slice(0, 2) * 60 + +mm[2].slice(2)) * MIN;
