@@ -85,3 +85,10 @@ Owner: Emirates B777 pilot. Replies in Chinese, plain language. All times UTC. E
 - 搬家 `move.js`（Assist、Panel 共用）：旧地址顶上绿条「把数据搬过去」→ 本机用搬家码 PBKDF2+AES-GCM 加密 fa. pnl. gd. lbk. lb. 开头的设置 → 上传；新地址第一次打开（没有数据）顶上输入搬家码 → 解密写入 → 重新打开。服务器只有密文。太大时不带 fa.ofp（Assist 启动时用 fa.ofptext 重新读）。OFP 库（IndexedDB）不搬，收邮件 / 云端会重新拿。
 - panelqr.js 的 Panel 网址改成跟着当前网址。
 - Android APK 里内置旧地址（github.io/flight-cloch/panel），旧地址停掉前要出新 APK 指向 crewdeck.app。
+
+## 在线购买（Ziina，2026-12-06，后台 2026-12-06a）
+- crewdeck.app/buy.html：航空公司 + 员工号 + 名字 + 邮箱 → POST /api/buy → Ziina 付款页（卡 / Apple Pay / Google Pay，外国卡可以）→ 回到 buy.html?o=订单号 轮询 /api/order/<id> → 显示激活码。
+- Worker `pay.js`（flight-box crewdeck/）：Ziina 通知 /api/ziina/hook（只认 Ziina 4 个 IP + HMAC），再 GET payment_intent 确认 completed、AED、金额够，才算付款。
+- 发码在 Code.gs `?action=paid&order=<id>`：回头 GET crewdeck.app/api/order/<id>?chk=1（只读）确认已付，写 lic/licences.json（新码 365 天；已有码 = 同一个码续一年，去掉 trial），按订单号只处理一次（Script Property paid_<id>），发邮件给买家 + 通知 TRIAL_NOTIFY。
+- Worker 密钥：ZIINA_HOOK_SECRET（随机，已设）、ZIINA_TOKEN（用户在 Cloudflare 面板填，没有时 /api/buy 返回「还没开通」）；普通变量 ZIINA_TEST = '1' 时建测试付款（测试卡不扣钱），正式开卖改成 '0'（meta.json）。
+- 价格在 pay.js：PRICE = 10000（fils）= 100 AED，DAYS = 365。

@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-12-02a';
+const BACKEND_VER = '2026-12-06a';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -190,6 +190,7 @@ function doGet(e) {
   try {
     if (p.action === 'clock') return out_(clockApp_(p));
     if (p.action === 'licg') return out_(licByGoogle_(p));   // CrewDeck 服务器：用谷歌登录找到这个人的激活码（码表 e = 邮箱）/ 验证码对不对（不占设备名额）
+    if (p.action === 'paid') return out_(clockPaid_(p));   // 网上付款成功（crewdeck.app 的 Ziina 订单）：发年费码或续一年
     if (p.action === 'trial') return out_(clockTrial_(p));   // 网站上自助领 30 天试用码（每个员工号一次）   // 时钟代码不放公开网站：验证员工号 + 激活码 + 设备后从私有仓库发出
     if (p.action === 'sigmet') return out_(sigmet_());   // 全球 SIGMET（雷暴、颠簸、积冰、火山灰）：地图上的航路重要天气
     if (p.action === 'photo') return out_(photo_(p));
@@ -1758,6 +1759,40 @@ function clockTrial_(p) {
     CacheService.getScriptCache().remove('lic');   // 马上能用，不等 5 分钟缓存
     try { GmailApp.sendEmail(TRIAL_NOTIFY, 'CrewDeck: new free trial ' + key, 'Airline: ' + air + '\nStaff number: ' + staff + '\nName: ' + name + '\nEmail: ' + email + '\nCode: ' + c + '\nExpires: ' + exp + '\n'); } catch (e) {}
     return { ok: true, air: air, staff: staff, code: c, exp: exp };
+  } finally { lock.releaseLock(); }
+}
+
+// 网上付款：订单号由 crewdeck.app 给；这里回头向 crewdeck.app 确认这个订单真的付过款（不需要共享密钥），
+// 然后新发一年的码，或给已有的码续一年（同一个码不变）。按订单号只处理一次；发邮件给买家（码 + 怎么用）并通知 TRIAL_NOTIFY
+function clockPaid_(p) {
+  const id = String(p.order || '').toLowerCase(); if (!/^[0-9a-f]{32}$/.test(id)) return { ok: false, error: 'bad order' };
+  const pr = PropertiesService.getScriptProperties(), done = pr.getProperty('paid_' + id); if (done) return JSON.parse(done);
+  let o; try { const r = UrlFetchApp.fetch('https://crewdeck.app/api/order/' + id + '?chk=1', { muteHttpExceptions: true }); if (r.getResponseCode() !== 200) return { ok: false, error: 'order not found' }; o = JSON.parse(r.getContentText()); } catch (e) { return { ok: false, error: 'order check failed' }; }
+  if (!o || !o.ok || !o.paid) return { ok: false, error: 'not paid' };
+  const air = String(o.air || 'EK').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3), staff = String(o.staff || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  const email = String(o.email || '').trim().toLowerCase().slice(0, 100), name = String(o.name || '').slice(0, 60), days = Math.min(400, +o.days || 365);
+  if (!/^[A-Z0-9]{2,3}$/.test(air) || !/^[A-Z0-9]{3,12}$/.test(staff)) return { ok: false, error: 'bad order data' };
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(25000)) return { ok: false, error: 'busy, try again' };
+  try {
+    const again = pr.getProperty('paid_' + id); if (again) return JSON.parse(again);
+    const g = gh_('get', 'lic/licences.json'); if (!g || g.code !== 200 || !g.j || !g.j.content) return { ok: false, error: 'licence list unavailable' };
+    const L = JSON.parse(Utilities.newBlob(Utilities.base64Decode(g.j.content)).getDataAsString('UTF-8'));
+    const today = Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd'), addD = (d, n) => Utilities.formatDate(new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5), 'UTC', 'yyyy-MM-dd');
+    let key = licKey_(L, air, staff), renew = false;
+    if (key) { const r = L[key]; renew = true; r.exp = addD(r.exp && r.exp > today ? r.exp : today, days); r.off = 0; delete r.trial; delete r.self; if (!r.e && email) r.e = email; if (!r.n && name) r.n = name; r.pay = (r.pay || []).concat([id.slice(0, 8)]).slice(-10); }
+    else { key = air + ':' + staff; const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 12; i++) c += AB.charAt(Math.floor(Math.random() * AB.length));
+      L[key] = { c: c.replace(/(.{4})(?=.)/g, '$1-'), ed: 'pro', max: 2, off: 0, n: name, e: email, t: today, exp: addD(today, days), pay: [id.slice(0, 8)] }; }
+    const put = gh_('put', 'lic/licences.json', { message: (renew ? 'renew ' : 'paid ') + key + (o.test ? ' (test)' : ''), content: Utilities.base64Encode(JSON.stringify(L, null, 1) + '\n', Utilities.Charset.UTF_8), sha: g.j.sha });
+    if (!put || (put.code !== 200 && put.code !== 201)) return { ok: false, error: 'could not save, try again' };
+    CacheService.getScriptCache().remove('lic');
+    const res = { ok: true, key: key, air: air, staff: staff, code: L[key].c, exp: L[key].exp, renew: renew };
+    pr.setProperty('paid_' + id, JSON.stringify(res));
+    try { GmailApp.sendEmail(email, 'Your CrewDeck code' + (renew ? ' (renewed)' : ''),
+      'Hi ' + (name || '') + ',\n\nThank you for buying CrewDeck.\n\nAirline: ' + air + '\nStaff number: ' + staff + '\nActivation code: ' + L[key].c + '\nValid until: ' + L[key].exp + ' (2 devices)\n\n' +
+      (renew ? 'Your existing code stays the same; it now runs one more year.\n\n' : '') +
+      'How to use it: open https://crewdeck.app/setup.html, or sign in with Google in the app using ' + email + ' and the code is filled in for you.\n\nQuestions: just reply to this email.\n\nCrewDeck', { name: 'CrewDeck', replyTo: 'hello@crewdeck.app' }); } catch (e) {}
+    try { GmailApp.sendEmail(TRIAL_NOTIFY, 'CrewDeck: ' + (o.test ? 'TEST ' : '') + (renew ? 'renewal ' : 'new sale ') + key, 'Name: ' + name + '\nEmail: ' + email + '\nCode: ' + L[key].c + '\nValid until: ' + L[key].exp + '\nOrder: ' + id + '\n'); } catch (e) {}
+    return res;
   } finally { lock.releaseLock(); }
 }
 
