@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-12-07a';
+const BACKEND_VER = '2026-12-08a';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -1684,7 +1684,8 @@ function clockApp_(p) {
   const lk = licKey_(L, air, staff), r = lk ? L[lk] : null;   // 码表的键：航空公司:员工号（旧码只有员工号 = EK）
   if (!r || String(r.c).toUpperCase().replace(/[^A-Z0-9]/g, '') !== code) { Utilities.sleep(1500); return { ok: false, error: 'wrong staff number or code' }; }
   if (r.off) return { ok: false, error: 'code disabled' };
-  if (r.exp && Date.now() > Date.parse(String(r.exp).slice(0, 10) + 'T23:59:59Z')) return { ok: false, error: 'code expired', exp: r.exp };   // exp = 到期日（试用 / 年费）；没有 exp = 永久
+  if (r.exp && Date.now() > Date.parse(String(r.exp).slice(0, 10) + 'T23:59:59Z')) return { ok: false, error: 'code expired', exp: r.exp };
+  if (r.pr) { const ce = [r.pr.all, r.pr.clock].filter(String).sort().pop(); if (!ce) return { ok: false, error: 'clock not included in this plan' }; if (Date.now() > Date.parse(String(ce).slice(0, 10) + 'T23:59:59Z')) return { ok: false, error: 'code expired', exp: ce }; }   // exp = 到期日（试用 / 年费）；没有 exp = 永久
   const pr = PropertiesService.getScriptProperties(), k = 'licdev_' + lk; let D = []; try { D = JSON.parse(pr.getProperty(k) || '[]'); } catch (e) {}
   if (D.indexOf(dev) < 0) { if (D.length >= (r.max || 2)) return { ok: false, error: 'too many devices (max ' + (r.max || 2) + ')' }; D.push(dev); pr.setProperty(k, JSON.stringify(D)); }
   if (p.check) return { ok: true, ed: r.ed || 'pro', exp: r.exp || '' };
@@ -1782,6 +1783,7 @@ function clockPaid_(p) {
   if (!o || !o.ok || !o.paid) return { ok: false, error: 'not paid' };
   const air = String(o.air || 'EK').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3), staff = String(o.staff || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
   const email = String(o.email || '').trim().toLowerCase().slice(0, 100), name = String(o.name || '').slice(0, 60), days = Math.min(400, +o.days || 365);
+  const prod = /^(all|clock|assist|panel|logbook)$/.test(o.prod || '') ? o.prod : 'all', PN = { all: 'CrewDeck — all apps', clock: 'Flight Clock', assist: 'Flight Assist', panel: 'Flight Panel', logbook: 'Automatic logbook' }[prod];
   if (!/^[A-Z0-9]{2,3}$/.test(air) || !/^[A-Z0-9]{3,12}$/.test(staff)) return { ok: false, error: 'bad order data' };
   const lock = LockService.getScriptLock(); if (!lock.tryLock(25000)) return { ok: false, error: 'busy, try again' };
   try {
@@ -1791,19 +1793,20 @@ function clockPaid_(p) {
     const today = Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd'), addD = (d, n) => Utilities.formatDate(new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5), 'UTC', 'yyyy-MM-dd');
     let key = licKey_(L, air, staff), renew = false;
     if (key) { const r = L[key]; renew = true; if (r.exp) r.exp = addD(r.exp > today ? r.exp : today, days);   // 没有 exp = 永久码：不加到期日
+      if (r.pr) { r.pr[prod] = addD(r.pr[prod] && r.pr[prod] > today ? r.pr[prod] : today, days); } else if (prod !== 'all') { r.pr = { all: r.exp || '2099-12-31' }; r.pr[prod] = addD(today, days); }   // 按产品记到期日（旧码没有 pr = 全套）
       r.off = 0; delete r.trial; delete r.self; if (!r.e && email) r.e = email; if (!r.n && name) r.n = name; r.pay = (r.pay || []).concat([id.slice(0, 8)]).slice(-10); }
     else { key = air + ':' + staff; const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 12; i++) c += AB.charAt(Math.floor(Math.random() * AB.length));
-      L[key] = { c: c.replace(/(.{4})(?=.)/g, '$1-'), ed: 'pro', max: 2, off: 0, n: name, e: email, t: today, exp: addD(today, days), pay: [id.slice(0, 8)] }; }
+      L[key] = { c: c.replace(/(.{4})(?=.)/g, '$1-'), ed: 'pro', max: 2, off: 0, n: name, e: email, t: today, exp: addD(today, days), pay: [id.slice(0, 8)] }; L[key].pr = {}; L[key].pr[prod] = L[key].exp; }
     const put = gh_('put', 'lic/licences.json', { message: (renew ? 'renew ' : 'paid ') + key + (o.test ? ' (test)' : ''), content: Utilities.base64Encode(JSON.stringify(L, null, 1) + '\n', Utilities.Charset.UTF_8), sha: g.j.sha });
     if (!put || (put.code !== 200 && put.code !== 201)) return { ok: false, error: 'could not save, try again' };
     CacheService.getScriptCache().remove('lic');
     const res = { ok: true, key: key, air: air, staff: staff, code: L[key].c, exp: L[key].exp || 'no expiry', renew: renew };
     pr.setProperty('paid_' + id, JSON.stringify(res));
     try { GmailApp.sendEmail(email, 'Your CrewDeck code' + (renew ? ' (renewed)' : ''),
-      'Hi ' + (name || '') + ',\n\nThank you for buying CrewDeck.\n\nAirline: ' + air + '\nStaff number: ' + staff + '\nActivation code: ' + L[key].c + '\nValid until: ' + (L[key].exp || 'no expiry') + ' (' + (L[key].max || 2) + ' devices)\n\n' +
+      'Hi ' + (name || '') + ',\n\nThank you for buying ' + PN + ' (one year).\n\nAirline: ' + air + '\nStaff number: ' + staff + '\nActivation code: ' + L[key].c + '\nValid until: ' + (L[key].exp || 'no expiry') + ' (' + (L[key].max || 2) + ' devices)\n\n' +
       (renew ? 'Your existing code stays the same; it now runs one more year.\n\n' : '') +
-      'How to use it: open https://crewdeck.app/setup.html, or sign in with Google in the app using ' + email + ' and the code is filled in for you.\n\nQuestions: just reply to this email.\n\nCrewDeck', { name: 'CrewDeck', replyTo: 'hello@crewdeck.app' }); } catch (e) {}
-    try { GmailApp.sendEmail(TRIAL_NOTIFY, 'CrewDeck: ' + (o.test ? 'TEST ' : '') + (renew ? 'renewal ' : 'new sale ') + key, 'Name: ' + name + '\nEmail: ' + email + '\nCode: ' + L[key].c + '\nValid until: ' + L[key].exp + '\nOrder: ' + id + '\n'); } catch (e) {}
+      'How to use it: open the app at https://crewdeck.app and sign in with Google using ' + email + ' — everything is unlocked for that account. For the home clock you can also use your staff number and this code.\n\nQuestions: just reply to this email.\n\nCrewDeck', { name: 'CrewDeck', replyTo: 'hello@crewdeck.app' }); } catch (e) {}
+    try { GmailApp.sendEmail(TRIAL_NOTIFY, 'CrewDeck: ' + (o.test ? 'TEST ' : '') + (renew ? 'renewal ' : 'new sale ') + PN + ' ' + key, 'Product: ' + PN + '\nName: ' + name + '\nEmail: ' + email + '\nCode: ' + L[key].c + '\nValid until: ' + L[key].exp + '\nOrder: ' + id + '\n'); } catch (e) {}
     return res;
   } finally { lock.releaseLock(); }
 }
