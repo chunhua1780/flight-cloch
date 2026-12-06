@@ -6,7 +6,7 @@
   'use strict';
   const CLIENT_ID = '767128796263-b4ttbmea3a4tmlhha9pg3uaamf01iume.apps.googleusercontent.com';   // Google Cloud → 凭据 → OAuth 客户端 ID（Web 应用）。空 = 不显示「用 Google 登录」
   const SCOPE = 'openid email profile https://www.googleapis.com/auth/drive.appdata';
-  const CAL = 'https://www.googleapis.com/auth/calendar.readonly';   // 读排班日历（只读）：要用的时候再单独申请
+  const CAL = 'https://www.googleapis.com/auth/calendar.events.readonly https://www.googleapis.com/auth/calendar.calendarlist.readonly';   // 读排班日历（只读）：要用的时候再单独申请
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem('gd.' + k); if (v === null) localStorage.removeItem('gd.' + k); else localStorage.setItem('gd.' + k, v); } catch (e) { return null; } };
   let tok = null, tokExp = 0, client = null, loading = null;
   try { const t = JSON.parse(LS('tok') || 'null'); if (t && t.exp > Date.now() + 60e3) { tok = t.t; tokExp = t.exp; } } catch (e) {}
