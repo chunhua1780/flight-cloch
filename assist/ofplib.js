@@ -23,9 +23,10 @@
     const r = parsed || OFP.parse(text); if (!r || !r.ok) return null;
     const k = keyOf(r), old = await get(k), f = r.flight;
     const e = Object.assign(old || {}, { k, ofpn: f.ofpn || 0, no: f.no, digits: f.digits, date: f.date, dep: f.dep, arr: f.arr, depI: f.depIata, arrI: f.arrIata, reg: f.reg, std: r.times.std || f.dateUTC, trip: r.times.trip || 0, text, name: name || (old && old.name) || '', src: src || (old && old.src) || 'manual', at: Date.now() });
+    if (r.sim) { e.sim = 1; e.simR = r; if (!e.std || Date.now() - e.std > 5 * 864e5) e.std = Date.now(); }   // 模拟机：存 AI 整理好的结果；日期常常是旧的，按收到的时间留着
     await put(e);
-    // 太旧的（10 天前）清掉
-    (await all()).forEach(x => { if (x.std && Date.now() - x.std > 10 * 864e5 && x.k !== e.k) del(x.k); });
+    // 太旧的（10 天前）清掉；模拟机的留 60 天
+    (await all()).forEach(x => { if (x.k === e.k) return; if (x.sim ? Date.now() - (x.at || x.std || 0) > 60 * 864e5 : x.std && Date.now() - x.std > 10 * 864e5) del(x.k); });
     return e;
   }
   // 当前这一班的起飞时间 / 过点修正跟着这份 OFP 存（切回来还在）
@@ -34,7 +35,7 @@
   async function activate(k, quiet) {
     const e = await get(k); if (!e) return false;
     if (!quiet) ls('ofppin', String(Date.now()));   // 自己选的：12 小时内不自动换走（看旧的 / 演示）
-    useText.auto = !!quiet; const okT = useText(e.text); useText.auto = false;   // useText 会先记下上一班的起飞时间，再把这一班设为当前
+    useText.auto = !!quiet; if (e.simR) useText.pre = e.simR; const okT = useText(e.text); useText.auto = false;   // useText 会先记下上一班的起飞时间，再把这一班设为当前
     if (!okT) return false;
     setATD(e.atd || null);
     if (e.fix) { S.fix = e.fix; ls('fix', JSON.stringify(e.fix)); if (typeof fixBar === 'function') fixBar(); tick(); }
@@ -182,8 +183,10 @@
         const m = LIDO.exec(f.name || ''); if (!m && !f.up && !/OFP|LIDO|FLIGHT\s?PLAN|FLT\s?PLAN|EK\s?-?\d{3,4}/i.test((f.name || '') + ' ' + (f.subject || ''))) continue;   // 文件名或标题像 OFP 的都收（不再要求排班上有：日历读错时会漏掉回程）
         let bin; try { bin = await getFile(f.id); } catch (e) { continue; }
         let text = ''; try { text = (await DOCR.readAny(new Blob([bin]), f.name, pdfText)).text; } catch (e) { continue; }
-        const r = OFP.parse(text); seen.add(f.id);
-        const sd = r.ok ? (r.times.std || r.flight.dateUTC) : 0; if (!r.ok || sd < Date.now() - 2 * 864e5 || sd > Date.now() + 3 * 864e5) continue;   // 读出来是 OFP、而且是这几天的航班就收
+        let r = OFP.parse(text); seen.add(f.id);
+        const sim = window.SIMOFP && SIMOFP.isSimName((f.name || '') + ' ' + (f.subject || ''));   // 标着 OFP SIM：不看日期；不完整就让 AI 整理
+        if (sim) { if (SIMOFP.incomplete(r)) { try { r = await SIMOFP.fix(text, r.ok ? r : null); } catch (e) { if (!r.ok) continue; } } else r.sim = 1, r.flight.sim = 1; }
+        else { const sd = r.ok ? (r.times.std || r.flight.dateUTC) : 0; if (!r.ok || sd < Date.now() - 2 * 864e5 || sd > Date.now() + 3 * 864e5) continue; }   // 读出来是 OFP、而且是这几天的航班就收
         const old = await get(keyOf(r)); if (old && old.text === text) continue;   // 内容一样：不算新的
         const e = await save(text, f.up ? 'share' : 'mail', f.name, r); if (e) { libNames.add(f.name); got++; if (old) upd.add(e.k); if (f.up && (!upK || f.t > upT)) { upK = e.k; upT = f.t; } }
       }

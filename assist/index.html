@@ -702,6 +702,7 @@ html.pro #b-iv{display:none!important}
 <script src="sigwx.js"></script>
 <script src="gdrive.js"></script>
 <script src="lbfmt.js"></script>
+<script src="simofp.js"></script>
 <script src="logbook.js"></script>
 <script src="ofplib.js"></script>
 <script src="docread.js"></script>
@@ -1704,9 +1705,17 @@ function openLoad() { setTimeout(() => { try { OFL.pick(); } catch (e) {} }, 50)
   ekStatus(); omStatus(); syncStatus(); $('verlbl').textContent = tt('版本', 'Version') + ' ' + APPV; $('load').classList.add('open'); $('s-clock').value = clockUrl(); $('s-key').value = lsGet('key') || ''; $('s-type').value = lsGet('type') || ''; $('s-lang').value = LANG; }
 $('b-load').onclick = openLoad;
 $('b-close').onclick = () => $('load').classList.remove('open');
+// 模拟机 OFP：AI 整理后再载入（useText.pre = 整理好的结果）
+async function simRun(txt, r0) {
+  $('msg').style.color = 'var(--amber)'; $('msg').textContent = '🎓 ' + tt('模拟机 OFP：AI 正在整理（10–40 秒）…', 'SIM OFP: AI is reading it (10–40 s)…'); $('load').classList.add('open');
+  try { const r = await SIMOFP.fix(txt, r0); useText.pre = r; useText.sim = false; useText(txt); toast('🎓 ' + th('模拟机 OFP 已整理：' + r.navlog.length + ' 个航路点（' + Object.keys(r.fixes).length + ' 个有坐标）', 'SIM OFP ready: ' + r.navlog.length + ' waypoints (' + Object.keys(r.fixes).length + ' with coordinates)'), 5000); return true; }
+  catch (e) { $('msg').innerHTML = '⚠️ ' + esc(e.message) + ' <button class="btn sm" onclick="simRun($(\'f-txt\').value, null)">🔄 ' + tt('再试一次', 'Try again') + '</button>'; return false; }
+}
 function useText(txt) {
-  const r = OFP.parse(txt);
-  if (!r.ok) { $('msg').textContent = tt('没读出来', 'Could not read') + ': ' + r.warnings.join('; '); return false; }
+  const pre = useText.pre; useText.pre = null; const r = pre || OFP.parse(txt);
+  const simHint = useText.sim || (window.SIMOFP && SIMOFP.isSimName(String(txt).slice(0, 2500))); useText.sim = false;
+  if (!pre && window.SIMOFP && simHint && SIMOFP.incomplete(r)) { simRun(txt, r.ok ? r : null); return true; }   // 标着 SIM、又不完整：交给 AI
+  if (!r.ok) { $('msg').innerHTML = esc(tt('没读出来', 'Could not read') + ': ' + r.warnings.join('; ')) + (window.SIMOFP ? '<br><button class="btn sm pri" onclick="simRun($(\'f-txt\').value, null)">🎓 ' + tt('这是模拟机 OFP：用 AI 整理', 'This is a SIM OFP: let the AI read it') + '</button>' : ''); return false; }
   // OFP 库：先把上一班的起飞时间 / 修正记下来；这一班存进库（可以存好几份，顶上点航班名切换）
   const prevK = lsGet('ofpk'), newK = (typeof OFL !== 'undefined') ? OFL.keyOf(r) : null;
   if (!useText.auto) lsSet('ofppin', String(Date.now()));   // 手动载入的：12 小时内不自动换到别的班
@@ -1715,7 +1724,7 @@ function useText(txt) {
   S.fix = null; lsSet('fix', ''); S.ofp = r; lsSet('ofp', JSON.stringify(r)); lsSet('ofptext1', txt.slice(0, 6000)); lsSet('ofptext', txt);   // 原文也存着：以后解析规则改进了可以自动重新读
   if (S.atd && Math.abs(S.atd - (r.times.std || 0)) > 18 * 3600e3) setATD(null);
   atdDays();
-  $('t-fl').innerHTML = esc(r.flight.no + ' · ' + r.flight.date + (r.flight.ofpn ? ' · OFP ' + r.flight.ofpn : '')) + (window.ETOPS ? ETOPS.tag(r) : '');
+  $('t-fl').innerHTML = (r.sim ? '🎓 SIM · ' : '') + esc(r.flight.no + ' · ' + r.flight.date + (r.flight.ofpn ? ' · OFP ' + r.flight.ofpn : '')) + (window.ETOPS ? ETOPS.tag(r) : '');
   delete $('t-rt').dataset.i; $('t-rt').textContent = r.flight.dep + '/' + r.flight.depIata + ' → ' + r.flight.arr + '/' + r.flight.arrIata + ' · ' + r.flight.reg + ' · STD ' + hmZ(r.times.std) + ' · TRIP ' + dur(r.times.trip);
   const nA = Object.keys(r.airports).length, nN = Object.values(r.notams).reduce((s, x) => s + x.length, 0);
   $('msg').style.color = 'var(--green)';
@@ -1754,7 +1763,7 @@ async function useFile(f, name) {
   try { const r = await DOCR.readAny(f, name || f.name || '', pdfText);
     if (!r.text || r.text.trim().length < 50) throw new Error(tt('文档里没有文字', 'No text in the document'));
     dg('read', { kind: r.kind, chars: r.text.length, first: r.text.trim().slice(0, 60) });
-    $('f-txt').value = r.text; if (!useText(r.text)) { dg('result', 'not an OFP'); dgSend(); $('msg').style.color = 'var(--amber)'; $('msg').innerHTML = tt('读出了 ' + r.kind + ' 文件，但里面不是 OFP', 'Read the ' + r.kind + ' file, but it is not an OFP') + '<br><small style="color:var(--dim)">' + esc(r.text.trim().slice(0, 120)) + '…</small>'; return false; }
+    $('f-txt').value = r.text; useText.sim = window.SIMOFP && SIMOFP.isSimName(name || f.name || ''); if (!useText(r.text)) { dg('result', 'not an OFP'); dgSend(); $('msg').style.color = 'var(--amber)'; $('msg').innerHTML = tt('读出了 ' + r.kind + ' 文件，但里面不是 OFP', 'Read the ' + r.kind + ' file, but it is not an OFP') + '<br><small style="color:var(--dim)">' + esc(r.text.trim().slice(0, 120)) + '…</small>'; return false; }
     dg('result', 'OK ' + (S.ofp && S.ofp.flight.no)); dgSend(); return true;
   } catch (err) { dg('error', err.message); dgSend(); $('msg').style.color = 'var(--red)'; $('msg').textContent = /password|destroy|Worker was destroyed|Loading aborted/i.test(err.message) ? tt('这个 PDF 有密码，没打开。请用「📧 从邮箱选」：Lido 发到邮箱的 OFP 没有密码。', 'This PDF is password-protected. Use “Pick from mail” instead.') : tt('读取失败', 'Read failed') + ': ' + err.message; return false; }
 }
@@ -1997,7 +2006,7 @@ function drawDct() {
 function fixBar() { const e = $('fixbar'); if (!S.fix || !S.ofp) { e.style.display = 'none'; return; } e.style.display = 'block'; e.innerHTML = (S.dct ? '✈ ' + th('直飞', 'DCT') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b> · ' + Math.round(S.dct.d) + ' NM · ' + S.dct.gs + ' kt' : '📍 ' + th('过点修正', 'Fix') + ' <b>' + S.fix.id + ' ' + hmZ(S.fix.at) + '</b>') + ' · ETA ' + hmZ(atP(S.ofp.times.trip)); }
 
 /* ---------------- 自动发给家里的时钟 ---------------- */
-const APPV = 'v152';
+const APPV = 'v153';
 // 产品版（卖给别的飞行员）：用他自己的后台；面试题库等只给我自己的功能隐藏
 const PRO = window.__ED === 'pro' || lsGet('ed') === 'pro'; if (PRO) document.documentElement.classList.add('pro');
 const DEF_CLOCK = PRO ? '' : 'https://script.google.com/macros/s/AKfycbwZjFasB7wsS6EugQrDi-woVnfy-H7lh29Nf5Ia04Ksx5jrzrhLku_6kz6TiWIi5ZQe/exec';

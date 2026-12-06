@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-12-08a';
+const BACKEND_VER = '2026-12-08b';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -82,6 +82,8 @@ function postJson_(text) {
   if (j.action === 'translate' && Array.isArray(j.texts)) return JSON.stringify(translate_(j));
   // 整份 OFP 交给 Gemini：按阶段列出关键影响，每条都要引用 OFP 原文（iPad 会核对原文）
   if (j.action === 'ofpbrief') return JSON.stringify(ofpBrief_(j));
+  // 模拟机 OFP（常常不完整）：AI 读出航班、航路点、油量、重量、备降场，飞行助手用它补齐
+  if (j.action === 'simofp') return JSON.stringify(simOfp_(j));
   // 云端：解析好的 OFP 原文存到你的 GitHub 私有仓库（flight-box/ofpdata），手机和 iPad 有网时自动下载
   if (j.action === 'ofpsave') return JSON.stringify(ofpSave_(j));
   // 面试题库：AI 按意思找最相关的几条（中文、英文都行）
@@ -1859,3 +1861,22 @@ function drv_(method, path, body) {
 function fsGet_(j) { const path = String(j.path || '').replace(/\.\./g, ''); if (!/^(ofpdata|fidata)\//.test(path)) return { ok: false, error: 'path' };
   const g = gh_('get', path); if (!g || g.code !== 200 || !g.j) return { ok: false, error: 'not found', code: g && g.code };
   let b64 = g.j.content; if (!b64 && g.j.sha) { return { ok: false, error: 'too large' }; } return { ok: true, b64: String(b64).replace(/\s/g, '') }; }
+
+// ======== 模拟机 OFP：AI 把不完整 / 格式乱的 OFP 文字整理成结构化数据（只用原文里有的，没有就 null） ========
+function simOfp_(j) {
+  const text = String(j.text || '').slice(0, 250000); if (text.length < 200) return { ok: false, error: 'no OFP text' };
+  const cache = CacheService.getScriptCache(), ck = 'sim1_' + hash_(text); const hit = cache.get(ck); if (hit) return { ok: true, d: JSON.parse(hit), cached: true };
+  const prompt = 'You are an airline dispatcher. Below is the text of a flight plan (OFP) used in a FLIGHT SIMULATOR training session. It may be incomplete, partly garbled, or in an unusual layout. '
+    + 'Extract the data into JSON with EXACTLY this shape (use null when the text does not give it; never invent numbers, waypoints or coordinates):\n'
+    + '{"flight":{"no":"EK123","cs":"UAE123 or null","date":"DDMON e.g. 05DEC","dep":"ICAO","arr":"ICAO","depIata":"IATA or null","arrIata":"IATA or null","type":"777-300ER or null","reg":"A6-XXX or null","ofpn":number or null,"depRwy":"or null","arrRwy":"or null","destAltn":"ICAO or null"},'
+    + '"times":{"std":"HHMM UTC or null","trip":"HHMM or null","taxi":minutes or null,"groundDist":nm or null,"plndFl":"text or null"},"route":"ATC route string or null",'
+    + '"navlog":[{"id":"waypoint name","awy":"airway or DCT or null","eet":"HHMM cumulative elapsed time from take-off or null","dist":cumulative ground distance nm or null,"fl":"FL or null","lat":decimal degrees or null,"lon":decimal degrees or null}],'
+    + '"fuel":{"trip":kg,"cont":kg,"altn":kg,"frsv":kg,"extra":kg,"taxi":kg,"tof":kg,"ramp":kg,"reason":"text or null"},'
+    + '"weights":{"ezfw":kg,"mzfw":kg,"etow":kg,"mtow":kg,"elwt":kg,"mlwt":kg},'
+    + '"alternates":[{"icao":"ICAO","dist":nm,"time":minutes,"fuel":kg}],"notes":["short important remarks from the plan, max 8"]}\n'
+    + 'Rules: navlog in flight order from departure to destination, include every waypoint listed. Coordinates: only if written in the text (e.g. N2512.3 E05522.1 or a lat/long column, or a waypoint name like S13E100 / 5530N); convert to decimal degrees. Fuel in kg (if the text gives tonnes, multiply by 1000).\n=== OFP ===\n' + text;
+  const g = gemini_(prompt, true, 0); if (!g.ok) return g;
+  let d = null; try { d = JSON.parse(g.out); } catch (e) { return { ok: false, error: 'bad JSON' }; }
+  try { cache.put(ck, JSON.stringify(d), 21600); } catch (e) {}
+  return { ok: true, d: d };
+}
