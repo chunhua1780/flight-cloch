@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-12-08b';
+const BACKEND_VER = '2026-12-08c';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -648,7 +648,7 @@ function unsplashSearch_(q, key) {
 
 function pexelsSearch_(q, key) {
   const cache = CacheService.getScriptCache();
-  const ck = 'px_' + hash_(q);
+  const ck = 'px2_' + hash_(q);
   const hit = cache.get(ck);
   if (hit) return JSON.parse(hit);
   const url = 'https://api.pexels.com/v1/search?orientation=landscape&size=large&per_page=40&query=' + encodeURIComponent(q);
@@ -657,7 +657,7 @@ function pexelsSearch_(q, key) {
   const list = (JSON.parse(r.getContentText()).photos || [])
     .filter(function (x) { return x.width >= 2000 && x.width > x.height * 1.2; })
     .map(function (x) {
-      return { id: x.id, raw: x.src.original.split('?')[0] + '?auto=compress&cs=tinysrgb', by: x.photographer, link: x.url };
+      return { id: x.id, raw: x.src.original.split('?')[0] + '?auto=compress&cs=tinysrgb', by: x.photographer, link: x.url, avg: x.avg_color || '', alt: String(x.alt || '').slice(0, 80) };
     });
   cache.put(ck, JSON.stringify(list), 21600);
   return list;
@@ -681,7 +681,10 @@ function photo_(p) {
     let list;
     try { list = pexels ? pexelsSearch_(tries[i].q, key) : unsplashSearch_(tries[i].q, key); } catch (e) { return { ok: false, error: String(e) }; }
     if (list.length < 3) continue;
-    const ph = list[hash_(day + '|' + tries[i].q) % list.length];
+    // 时钟告诉我们此刻真实的时段 / 天气（want / wcat）：只挑平均颜色对得上的照片（旧 iPad 自己看不了照片明暗），按 10 分钟一格轮换
+    let pool = list, fit = false;
+    if (p.want) { pool = list.filter(function (x) { return avgFits_(x.avg, x.alt, String(p.want), String(p.wcat || 'clear')); }); if (!pool.length) continue; fit = true; }
+    const ph = pool[hash_((p.want && p.d ? p.d : day) + '|' + tries[i].q) % pool.length];
     // Unsplash 规定：用到一张照片时通知它一次（每天每张最多一次）
     const cache = CacheService.getScriptCache();
     if (!pexels && !cache.get('dl_' + ph.id)) {
@@ -689,12 +692,26 @@ function photo_(p) {
       cache.put('dl_' + ph.id, '1', 21600);
     }
     return {
-      ok: true, query: tries[i].q, wx: tries[i].wx, source: source,
+      ok: true, query: tries[i].q, wx: tries[i].wx, source: source, fit: fit, avg: ph.avg || '',
       url: pexels ? ph.raw + '&w=1920' : ph.raw + (ph.raw.indexOf('?') >= 0 ? '&' : '?') + 'w=1920&q=78&fm=jpg&fit=crop&auto=format',
       by: ph.by, link: pexels ? ph.link : ph.link + '?utm_source=flight_clock&utm_medium=referral'
     };
   }
   return { ok: false, error: 'no photos' };
+}
+
+// 照片的平均颜色（Pexels avg_color）+ 说明文字 → 跟此刻的时段 / 天气对不对得上
+function avgFits_(hex, alt, phase, cat) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || '')); if (!m) return false;
+  const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16), y = 0.299 * r + 0.587 * g + 0.114 * b, a = String(alt || '').toLowerCase();
+  const nightWord = /night|dusk|evening|sunset|dark|lights/.test(a), dayWord = /day|sunny|blue sky|morning|noon/.test(a);
+  const wet = /rain|storm|overcast|fog|snow/.test(cat), dusty = /dust|haze/.test(cat);
+  if (phase === 'night') return y < 70 && !/daytime|sunny|blue sky/.test(a);
+  if (phase === 'dawn' || phase === 'dusk') return y > 35 && y < 150 && r >= b - 5;
+  if (dusty) return y > 70 && r > b + 8;
+  if (wet) return y > 55 && y < 175 && Math.abs(r - b) < 40 && !nightWord;
+  if (phase === 'morning' || phase === 'evening') return y > 70 && !/night/.test(a);
+  return y > 100 && b >= r - 25 && !nightWord;   // 白天晴：亮、不偏橙
 }
 
 // ======== 飞行计划（OFP）→ 真实航路 ========
