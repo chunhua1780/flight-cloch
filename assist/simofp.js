@@ -45,8 +45,13 @@
   async function fix(text, r0) {
     const key = typeof lsGet === 'function' && lsGet('key'); if (!navigator.onLine) throw new Error(typeof tt === 'function' ? tt('需要联网让 AI 整理', 'Needs internet for the AI') : 'offline');
     if (!key) throw new Error(typeof tt === 'function' ? tt('还没连上后台（口令 / Google 登录）', 'Not connected to the backend') : 'no key');
-    const r = await fetch(clockUrl() + '?k=' + encodeURIComponent(key), { method: 'POST', body: JSON.stringify({ action: 'simofp', text: text.slice(0, 250000) }) });
-    const j = JSON.parse(await r.text()); if (!j.ok || !j.d) throw new Error(j.error || 'AI');
+    const u = clockUrl() + '?k=' + encodeURIComponent(key), ask = async () => { const t = await (await fetch(u, { method: 'POST', body: JSON.stringify({ action: 'simofp', text: text.slice(0, 250000) }) })).text(); try { return JSON.parse(t); } catch (e) { return null; } };
+    let j = await ask();
+    if (!j || (!j.ok && !j.d && /unknown|action|未知/i.test(String(j.error || '')))) {   // 后台还是旧版（不认识 simofp）：让它马上更新，再问一次
+      try { await fetch(u, { method: 'POST', body: JSON.stringify({ action: 'reload' }) }); } catch (e) {}
+      await new Promise(ok => setTimeout(ok, 4000)); j = await ask(); }
+    if (!j) throw new Error(typeof tt === 'function' ? tt('后台还没更新到新版（约 1 小时内自动更新），请稍后再点「再试一次」', 'Backend not updated yet (updates within ~1 h) — try again later') : 'backend old');
+    if (!j.ok || !j.d) throw new Error(j.error || 'AI');
     return build(j.d, r0);
   }
   window.SIMOFP = { fix, build, incomplete, isSimName };
