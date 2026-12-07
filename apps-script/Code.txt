@@ -1,6 +1,6 @@
 /* ===== 自动更新 =====
    这个文件（Code）会自己从 GitHub 更新（每小时检查一次）。私人的口令、Key 和公司资料放在另一个文件 Secrets.gs 里，自动更新不会碰它。 */
-const BACKEND_VER = '2026-12-08c';
+const BACKEND_VER = '2026-12-08d';
 ['OFP_POST_KEY', 'PEXELS_KEY_INLINE', 'GEMINI_KEY_INLINE', 'GITHUB_TOKEN_INLINE', 'WAC_GZ', 'DEEPSEEK_KEY'].forEach(function (k) {
   Object.defineProperty(globalThis, k, { configurable: true, get: function () { return (typeof SECRETS === 'object' && SECRETS && SECRETS[k]) || ''; } });
 });
@@ -204,6 +204,7 @@ function doGet(e) {
       return out_(track_(p.cs, leg));
     }
     // 时钟的自动诊断（背景状态等技术信息）：存最近 30 条
+    if (p.action === 'time') return out_({ ok: true, t: Date.now() });   // 时钟多来源对时的其中一个来源
     if (p.action === 'cdiag') { const pr = PropertiesService.getScriptProperties(); let L = []; try { L = JSON.parse(pr.getProperty('diag_log') || '[]'); } catch (e) {} L.push({ t: Date.now(), r: JSON.stringify({ ev: 'clock', d: String(p.d || '').slice(0, 1800) }) }); pr.setProperty('diag_log', JSON.stringify(L.slice(-30))); return out_({ ok: true }); }
     if (p.action === 'logtimes') return out_(logTimes_(p));   // 飞行记录本：这一班 ADS-B 判断的滑出 / 起飞 / 落地时间
     if (p.action === 'ics') return out_(flights_(p.url));

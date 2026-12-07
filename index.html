@@ -63,6 +63,7 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000;tr
   (function () {
     var P = window.performance && performance.now ? function () { return performance.now(); } : function () { return Date.now(); };
     var nt = null, ntP = 0, bad = 0, stale = 0, lastN = -1, rstale = 0, lastR = -1, fmts = {};
+    var bootP = P();   // 这一页开了多久：每 6 小时整页刷新一次（预防性，老 iPad 跑久了会越来越卡）
     function getT() {
       var t0 = P(), x = new XMLHttpRequest();
       try { x.open('GET', 'https://crewdeck.app/api/time?' + Math.floor(Math.random() * 1e9), true); x.timeout = 6000; } catch (e) { return; }
@@ -81,12 +82,13 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000;tr
     // 重开：1 小时内最多 4 次（防止某种设备上一直重开），超过就只报告
     function restart(why, extra) {
       var L = []; try { L = JSON.parse(localStorage.getItem('wd.r') || '[]'); } catch (e) {} var now = Date.now(); L = L.filter(function (t) { return now - t < 3600000 && t <= now; });
-      if (L.length >= 4) { if (!restart.q) { restart.q = 1; report(why + '-limit', extra); } return; }
+      if (L.length >= 4 && why !== 'periodic' && why !== 'nightly') { if (!restart.q) { restart.q = 1; report(why + '-limit', extra); } return; }
       L.push(now); try { localStorage.setItem('wd.r', JSON.stringify(L)); } catch (e) {}
       report(why, extra); setTimeout(function () { location.reload(); }, 800);
     }
     function check() {
       if (!cur || document.visibilityState === 'hidden') return;
+      if (P() - bootP > 6 * 3600000) { bootP = P(); return restart('periodic', { h: 6 }); }
       var w; try { w = cur.contentWindow; if (!w || !w.document || !w.document.body) return; } catch (e) { return; }
       // 1) 心跳：时钟每秒走一下；40 秒不动 = 停了
       var n = w.__beatN; if (n != null) { if (n === lastN) stale++; else stale = 0; lastN = n; }
