@@ -98,7 +98,13 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000;tr
       if (nt == null) return;
       if (P() - ntP > 10 * 60000) getT();
       var T = nt + (P() - ntP), els = w.document.querySelectorAll('[data-tz][data-f="hm"]'), wrong = null, seen = 0;
-      for (var i = 0; i < els.length; i++) {
+      // 主钟（CSS 动画钟）：读出屏幕上实际显示的时:分，和网络时间比
+      try { if (w.__clkShown && w.__homeTz) { var cs = String(w.__clkShown()).slice(0, 5), okc = [hmIn(T - 60000, w.__homeTz), hmIn(T, w.__homeTz), hmIn(T + 60000, w.__homeTz)];
+        if (/^\d\d:\d\d$/.test(cs) && okc[1] && okc.indexOf(cs) < 0) wrong = { shown: cs, net: okc[1], tz: w.__homeTz, css: 1 }; } } catch (e) {}
+      // 每天凌晨 3:30–3:40（家里时间）整页重开一次：清掉一天积下来的内存
+      try { var hh = hmIn(T, w.__homeTz || 'Asia/Dubai'), last = +localStorage.getItem('wd.night') || 0;
+        if (hh >= '03:30' && hh < '03:40' && Date.now() - last > 20 * 3600000) { localStorage.setItem('wd.night', String(Date.now())); return restart('nightly', { t: hh }); } } catch (e) {}
+      for (var i = 0; !wrong && i < els.length; i++) {
         var el = els[i], txt = (el.textContent || '').replace(/\s+/g, ''); if (!el.offsetParent || !/^\d\d:\d\d$/.test(txt)) continue;
         var tz = el.getAttribute('data-tz'), ok = [hmIn(T - 60000, tz), hmIn(T, tz), hmIn(T + 60000, tz)]; if (!ok[1]) continue;
         seen++; if (ok.indexOf(txt) < 0) { wrong = { shown: txt, net: ok[1], tz: tz }; break; }
