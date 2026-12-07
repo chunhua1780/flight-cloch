@@ -52,7 +52,7 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000;tr
       .then(function (v) {
         v = (v || '').trim();
         if (first) { ver = v || null; load(v); return; }
-        if (v && v.length < 40 && v !== ver) { ver = v; load(v); }
+        if (v && v.length < 40 && v !== ver) { ver = v; location.reload(); }   // 新版本：整页重开（外壳自己也一起更新）
       })
       .catch(function () { if (first) load(''); });
   }
@@ -60,7 +60,7 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000;tr
   // 画面上的时间和网络时间差 1 分钟以上、或者时钟停了（心跳不动）→ 连续两次就整页重新打开（重新载入后马上对网络时间）
   (function () {
     var P = window.performance && performance.now ? function () { return performance.now(); } : function () { return Date.now(); };
-    var nt = null, ntP = 0, bad = 0, stale = 0, lastN = -1, fmts = {};
+    var nt = null, ntP = 0, bad = 0, stale = 0, lastN = -1, rstale = 0, lastR = -1, fmts = {};
     function getT() {
       var t0 = P(), x = new XMLHttpRequest();
       try { x.open('GET', 'https://crewdeck.app/api/time?' + Math.floor(Math.random() * 1e9), true); x.timeout = 6000; } catch (e) { return; }
@@ -76,13 +76,22 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000;tr
       try { var x = new XMLHttpRequest(); x.open('POST', 'https://crewdeck.app/api/tdiag', true); x.setRequestHeader('Content-Type', 'text/plain');
         x.send(JSON.stringify({ ev: 'watchdog', why: why, x: extra, ua: navigator.userAgent.slice(0, 160), url: location.host + location.pathname })); } catch (e) {}
     }
-    function restart(why, extra) { report(why, extra); setTimeout(function () { location.reload(); }, 800); }
+    // 重开：1 小时内最多 4 次（防止某种设备上一直重开），超过就只报告
+    function restart(why, extra) {
+      var L = []; try { L = JSON.parse(localStorage.getItem('wd.r') || '[]'); } catch (e) {} var now = Date.now(); L = L.filter(function (t) { return now - t < 3600000 && t <= now; });
+      if (L.length >= 4) { if (!restart.q) { restart.q = 1; report(why + '-limit', extra); } return; }
+      L.push(now); try { localStorage.setItem('wd.r', JSON.stringify(L)); } catch (e) {}
+      report(why, extra); setTimeout(function () { location.reload(); }, 800);
+    }
     function check() {
       if (!cur || document.visibilityState === 'hidden') return;
       var w; try { w = cur.contentWindow; if (!w || !w.document || !w.document.body) return; } catch (e) { return; }
       // 1) 心跳：时钟每秒走一下；40 秒不动 = 停了
       var n = w.__beatN; if (n != null) { if (n === lastN) stale++; else stale = 0; lastN = n; }
       if (stale >= 2) return restart('frozen', { n: n });
+      // 1b) 画面心跳：画面 40 秒没刷新（程序在走、屏幕却停在旧画面）→ 重开
+      var rn = w.__rafN; if (rn) { if (rn === lastR) rstale++; else rstale = 0; lastR = rn; }
+      if (rstale >= 2) return restart('norender', { r: rn, txt: (w.document.getElementById('h-time') || {}).textContent });
       // 2) 画面上的钟点和网络时间比
       if (nt == null) return;
       if (P() - ntP > 10 * 60000) getT();
@@ -97,7 +106,7 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000;tr
       bad++; if (bad >= 2) restart('wrongtime', wrong);
     }
     getT(); setInterval(getT, 5 * 60000); setInterval(check, 20000);
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { getT(); stale = 0; bad = 0; } });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { getT(); stale = 0; rstale = 0; bad = 0; } });
   })();
   window.__fcCheck = check;   // 测试用
   check(true);
