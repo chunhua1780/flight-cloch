@@ -20,11 +20,12 @@
 </head>
 <body>
 <main>
-  <h1>📡 无线延迟测试小程序（Windows）</h1>
+  <h1>📡 Pilot Headset 小工具（Windows）</h1>
+  <p style="margin:0;color:var(--dim)">一键烧录程序 + 无线延迟测试，不用拖文件、不用选端口。</p>
 
   <div class="card">
-    <a class="btn zip" href="PilotHeadsetTest.zip?v=1" download>⬇ 下载（压缩包，推荐）</a>
-    <a class="btn exe" href="PilotHeadsetTest.exe?v=1" download>⬇ 下载（直接 exe）</a>
+    <a class="btn zip" href="PilotHeadsetTest.zip?v=2" download>⬇ 下载（压缩包，推荐）</a>
+    <a class="btn exe" href="PilotHeadsetTest.exe?v=2" download>⬇ 下载（直接 exe）</a>
     <p class="dim">两个是同一个程序。浏览器拦截 exe 时，就下载压缩包。</p>
   </div>
 
@@ -42,9 +43,10 @@
   <div class="card">
     <b>用法</b>
     <ol>
-      <li>基站板子插电脑，耳机板子插充电宝。两块的蓝灯都在闪。</li>
-      <li>双击 PilotHeadsetTest.exe，它会自己找到基站板子并显示结果。</li>
-      <li>先放在一起测 1 分钟，再把耳机那块拿到隔壁房间测 1 分钟。</li>
+      <li><b>烧程序</b>：只插一块板子，打开小工具，输入 <b>2</b>（基站）或 <b>3</b>（耳机）按回车。
+        板子里已有我们的程序时会自动进入烧录模式；否则按提示用镊子把 RST 和 GND 快速碰两下，U 盘一出现就会自动写入。看到“✅ 烧好了”就完成，贴好标签。</li>
+      <li>另一块同样操作，选另一个程序。</li>
+      <li><b>测试</b>：基站板子插电脑，耳机板子插充电宝，打开小工具输入 <b>1</b>。先放在一起测 1 分钟，再拿到隔壁房间测 1 分钟。</li>
       <li>结果自动存在桌面的“PilotHeadset-测试结果.txt”，把这个文件发给 Claude。</li>
     </ol>
   </div>
