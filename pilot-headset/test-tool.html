@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>测试小程序下载 · Pilot Headset</title>
+<style>
+  :root { --bg:#f2f4f1; --card:#fff; --fg:#17201b; --dim:#5a665f; --line:#d3dad4; --ok:#1d6b58; --acc:#2f6fb0; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1412; --card:#161f1b; --fg:#e3eae5; --dim:#95a49b; --line:#2a3631; --ok:#3aa585; --acc:#5b9be0; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:28px 16px 48px; display:flex; flex-direction:column; gap:16px; }
+  h1 { margin:0; font-size:26px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  a.btn { display:block; text-align:center; text-decoration:none; color:#fff; font-size:20px; font-weight:700; padding:18px; border-radius:12px; margin:8px 0; }
+  .zip { background:var(--ok); } .exe { background:var(--acc); }
+  ol { margin:0; padding-left:22px; } li { margin:6px 0; }
+  .dim { color:var(--dim); font-size:15px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>📡 无线延迟测试小程序（Windows）</h1>
+
+  <div class="card">
+    <a class="btn zip" href="PilotHeadsetTest.zip?v=1" download>⬇ 下载（压缩包，推荐）</a>
+    <a class="btn exe" href="PilotHeadsetTest.exe?v=1" download>⬇ 下载（直接 exe）</a>
+    <p class="dim">两个是同一个程序。浏览器拦截 exe 时，就下载压缩包。</p>
+  </div>
+
+  <div class="card">
+    <b>浏览器提示“不安全”或“已阻止”怎么办</b>
+    <ol>
+      <li><b>Edge</b>：在下载列表里，把鼠标移到这个文件上，点“…”→“保留”→“显示详细信息”→“仍然保留”。</li>
+      <li><b>Chrome</b>：在下载列表里点这个文件旁边的“保留”或“仍要下载”。</li>
+      <li>下载的是压缩包：右键 →“全部解压缩”，然后打开解压出来的 PilotHeadsetTest.exe。</li>
+      <li>打开时如果出现蓝色的“Windows 已保护你的电脑”：点“更多信息”→“仍要运行”。</li>
+    </ol>
+    <p class="dim">出现这些提示，是因为这个小程序没有购买数字签名，不是病毒。</p>
+  </div>
+
+  <div class="card">
+    <b>用法</b>
+    <ol>
+      <li>基站板子插电脑，耳机板子插充电宝。两块的蓝灯都在闪。</li>
+      <li>双击 PilotHeadsetTest.exe，它会自己找到基站板子并显示结果。</li>
+      <li>先放在一起测 1 分钟，再把耳机那块拿到隔壁房间测 1 分钟。</li>
+      <li>结果自动存在桌面的“PilotHeadset-测试结果.txt”，把这个文件发给 Claude。</li>
+    </ol>
+  </div>
+</main>
+</body>
+</html>
