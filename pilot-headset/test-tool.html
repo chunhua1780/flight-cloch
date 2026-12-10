@@ -21,11 +21,11 @@
 <body>
 <main>
   <h1>📡 Pilot Headset 小工具（Windows）</h1>
-  <p style="margin:0;color:var(--dim)">一键烧录（基站 / 耳机配对程序）+ 连接状态，不用拖文件、不用选端口。</p>
+  <p style="margin:0;color:var(--dim)">版本 v9：双击直接打开软件窗口，刷机、检查、链路状态、放音乐、录音、对讲、测延迟全在一个窗口里点按钮。</p>
 
   <div class="card">
-    <a class="btn zip" href="PilotHeadset-v8b.zip" download>⬇ 下载（压缩包，推荐）</a>
-    <a class="btn exe" href="PilotHeadset-v8b.exe" download>⬇ 下载（直接 exe）</a>
+    <a class="btn zip" href="PilotHeadset-v9.zip" download>⬇ 下载（压缩包，推荐）</a>
+    <a class="btn exe" href="PilotHeadset-v9.exe" download>⬇ 下载（直接 exe）</a>
     <p class="dim">两个是同一个程序。浏览器拦截 exe 时，就下载压缩包。</p>
   </div>
 
@@ -34,7 +34,7 @@
     <ol>
       <li><b>Edge</b>：在下载列表里，把鼠标移到这个文件上，点“…”→“保留”→“显示详细信息”→“仍然保留”。</li>
       <li><b>Chrome</b>：在下载列表里点这个文件旁边的“保留”或“仍要下载”。</li>
-      <li>下载的是压缩包：右键 →“全部解压缩”，然后打开解压出来的 PilotHeadsetTest.exe。</li>
+      <li>下载的是压缩包：右键 →“全部解压缩”，然后打开解压出来的 PilotHeadset-v9.exe。</li>
       <li>打开时如果出现蓝色的“Windows 已保护你的电脑”：点“更多信息”→“仍要运行”。</li>
     </ol>
     <p class="dim">出现这些提示，是因为这个小程序没有购买数字签名，不是病毒。</p>
@@ -43,11 +43,10 @@
   <div class="card">
     <b>用法</b>
     <ol>
-      <li><b>烧程序</b>：只插一块板子，打开小工具，输入 <b>2</b>（基站）或 <b>3</b>（耳机）按回车。
-        板子里已有我们的程序时会自动进入烧录模式；否则按提示用镊子把 RST 和 GND 快速碰两下，U 盘一出现就会自动写入。看到“✅ 烧好了”就完成，贴好标签。</li>
-      <li>另一块同样操作，选另一个程序。</li>
-      <li><b>测试</b>：基站板子插电脑，耳机板子插充电宝，打开小工具输入 <b>1</b>。先放在一起测 1 分钟，再拿到隔壁房间测 1 分钟。</li>
-      <li>结果自动存在桌面的“PilotHeadset-测试结果.txt”，把这个文件发给 Claude。</li>
+      <li>双击 <b>PilotHeadset-v9.exe</b>，会弹出一个软件窗口（不用浏览器、不用输网址）。</li>
+      <li><b>🔧 刷机 / 检查</b>：一次只插一块板子，点“烧基站”或“烧耳机”，看到“✅ 烧好了”就完成。再点“检查板子”确认是第 8 版。</li>
+      <li><b>📡 链路状态</b>：基站插电脑、耳机板插充电宝，看连接、速率和延迟。</li>
+      <li><b>🎧 声音测试</b>：放音乐、录耳机话筒、对讲、测延迟。</li>
     </ol>
   </div>
 </main>
